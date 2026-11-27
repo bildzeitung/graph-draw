@@ -1,0 +1,148 @@
+"""Configuration loading (TOML) for the layout algorithm and the SVG renderer."""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+
+@dataclass
+class LayoutConfig:
+    """Parameters of the elastic multi-scale algorithm (Klein 2009, ch. 3 and 5)."""
+
+    # Number of smoothing (Gauss-Seidel) iterations applied to every level (§3.6).
+    iterations: int = 20
+    # Length L_beta of the struts bracing each edge on the finest graph (§3.1, §3.3).
+    edge_strut_length: float = 1.0
+    # Length of neighbour-of-neighbour struts, as a multiple of the edge strut length (§3.1, §5.1).
+    strut_factor: float = 2.0
+    # Centroid repulsion distance L_c, as a multiple of the edge strut length (§3.2, §5.1).
+    centroid_factor: float = 2.0
+    # Interlevel scale factor omega: strut length on level k is omega**k * L_beta (§3.9).
+    interlevel_scale: float = 1.0
+    # Stop coarsening once a graph has fewer than this many vertices (§3.7).
+    coarsest_size: int = 5
+    # Random seed (coarsening order, initial layout). None means nondeterministic.
+    seed: int | None = None
+
+    def validate(self) -> None:
+        if self.iterations < 0:
+            raise ValueError("layout.iterations must be >= 0")
+        for name in ("edge_strut_length", "strut_factor", "interlevel_scale"):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"layout.{name} must be > 0")
+        if self.centroid_factor < 0:
+            raise ValueError("layout.centroid_factor must be >= 0")
+        if self.coarsest_size < 2:
+            raise ValueError("layout.coarsest_size must be >= 2")
+
+
+@dataclass
+class RenderConfig:
+    """SVG output settings."""
+
+    width: float = 800.0
+    height: float = 800.0
+    margin: float = 20.0
+    background: str = "#ffffff"
+    node_radius: float = 3.0
+    node_fill: str = "#1f77b4"
+    node_stroke: str = "#ffffff"
+    node_stroke_width: float = 0.5
+    edge_stroke: str = "#888888"
+    edge_width: float = 1.0
+    edge_opacity: float = 0.8
+    labels: bool = False
+    # GraphML node attribute used as label text; falls back to the node id.
+    label_attribute: str = "label"
+    font_size: float = 10.0
+    font_family: str = "sans-serif"
+    label_color: str = "#222222"
+
+    def validate(self) -> None:
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError("render.width and render.height must be > 0")
+        if self.margin < 0 or 2 * self.margin >= min(self.width, self.height):
+            raise ValueError("render.margin must be >= 0 and smaller than half the canvas")
+        if self.node_radius < 0:
+            raise ValueError("render.node_radius must be >= 0")
+
+
+@dataclass
+class Config:
+    layout: LayoutConfig = field(default_factory=LayoutConfig)
+    render: RenderConfig = field(default_factory=RenderConfig)
+
+
+def _apply(section_obj: Any, section_name: str, values: dict[str, Any]) -> None:
+    known = {f.name: f for f in fields(section_obj)}
+    for key, value in values.items():
+        if key not in known:
+            raise ValueError(
+                f"unknown key '{key}' in [{section_name}]; valid keys: {', '.join(sorted(known))}"
+            )
+        current = getattr(section_obj, key)
+        # Coerce ints to floats where a float is expected; reject other type mismatches.
+        if isinstance(current, bool) or isinstance(value, bool):
+            if not (isinstance(current, bool) and isinstance(value, bool)):
+                raise ValueError(f"[{section_name}] {key} must be true or false")
+        elif isinstance(current, float) and isinstance(value, int):
+            value = float(value)
+        elif current is not None and not isinstance(value, type(current)):
+            raise ValueError(
+                f"[{section_name}] {key} must be of type {type(current).__name__}, got {value!r}"
+            )
+        elif current is None and key == "seed" and not isinstance(value, int):
+            raise ValueError(f"[{section_name}] seed must be an integer")
+        setattr(section_obj, key, value)
+
+
+def load_config(path: str | Path | None) -> Config:
+    cfg = Config()
+    if path is not None:
+        with open(path, "rb") as fh:
+            data = tomllib.load(fh)
+        for section, values in data.items():
+            if section == "layout":
+                _apply(cfg.layout, "layout", values)
+            elif section == "render":
+                _apply(cfg.render, "render", values)
+            else:
+                raise ValueError(f"unknown config section [{section}]; expected [layout] or [render]")
+    cfg.layout.validate()
+    cfg.render.validate()
+    return cfg
+
+
+DEFAULT_CONFIG_TOML = """\
+# graph-draw configuration. Every key is optional; defaults are shown.
+
+[layout]
+iterations = 20            # smoothing iterations per level
+edge_strut_length = 1.0    # L_beta: strut length along each edge (finest level)
+strut_factor = 2.0         # neighbour-of-neighbour strut length, x edge strut length
+centroid_factor = 2.0      # centroid repulsion distance L_c, x edge strut length
+interlevel_scale = 1.0     # omega: strut length on level k is omega^k * L_beta
+coarsest_size = 5          # stop coarsening below this many vertices
+# seed = 42                # set for reproducible layouts
+
+[render]
+width = 800
+height = 800
+margin = 20
+background = "#ffffff"
+node_radius = 3.0          # 0 hides nodes (useful for very large graphs)
+node_fill = "#1f77b4"
+node_stroke = "#ffffff"
+node_stroke_width = 0.5
+edge_stroke = "#888888"
+edge_width = 1.0
+edge_opacity = 0.8
+labels = false
+label_attribute = "label"  # GraphML node attribute for labels (falls back to node id)
+font_size = 10.0
+font_family = "sans-serif"
+label_color = "#222222"
+"""

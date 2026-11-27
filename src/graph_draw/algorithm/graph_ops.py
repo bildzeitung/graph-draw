@@ -1,0 +1,61 @@
+"""Sparse-graph helpers shared by the algorithm modules.
+
+Graphs are represented as a vertex count ``n`` and an ``(m, 2)`` integer edge
+array. Every graph handed to these functions is simple: each undirected edge
+appears once and there are no self-loops.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import scipy.sparse as sp
+
+EPS = 1e-12
+"""Distances below this are treated as zero (coincident points)."""
+
+
+def orient(edges: np.ndarray) -> np.ndarray:
+    """Return the edges as an ``(m, 2)`` int64 array with each row ordered (min, max)."""
+    return np.sort(np.asarray(edges, dtype=np.int64).reshape(-1, 2), axis=1)
+
+
+def adjacency_matrix(n: int, edges: np.ndarray) -> sp.csr_matrix:
+    """Symmetric 0/1 adjacency matrix of a simple graph."""
+    if len(edges) == 0:
+        return sp.csr_matrix((n, n), dtype=np.float64)
+    rows = np.concatenate([edges[:, 0], edges[:, 1]])
+    cols = np.concatenate([edges[:, 1], edges[:, 0]])
+    data = np.ones(len(rows), dtype=np.float64)
+    return sp.csr_matrix((data, (rows, cols)), shape=(n, n))
+
+
+def neighbour_of_neighbour_pairs(n: int, edges: np.ndarray) -> np.ndarray:
+    """Pairs (i, j), i < j, with j in N^2(i): distance exactly two (thesis eq. 3.1)."""
+    if len(edges) == 0:
+        return np.zeros((0, 2), dtype=np.int64)
+    a = adjacency_matrix(n, edges)
+    a2 = (a @ a).tocsr()
+    a2.setdiag(0)
+    a2.eliminate_zeros()
+    # Remove pairs that are already edges (they get an edge strut instead).
+    a2 = a2 - a2.multiply(a)
+    a2.eliminate_zeros()
+    upper = sp.triu(a2, k=1).tocoo()
+    return np.column_stack([upper.row, upper.col]).astype(np.int64)
+
+
+def random_unit_vectors(rng: np.random.Generator, k: int) -> np.ndarray:
+    """``k`` uniformly random 2-D unit vectors, as a ``(k, 2)`` array."""
+    theta = rng.uniform(0.0, 2.0 * np.pi, size=k)
+    return np.column_stack([np.cos(theta), np.sin(theta)])
+
+
+def unit_vectors(diff: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Normalise each row of ``diff``; zero-length rows get a random direction."""
+    dist = np.hypot(diff[:, 0], diff[:, 1])
+    unit = np.empty_like(diff)
+    ok = dist > EPS
+    unit[ok] = diff[ok] / dist[ok, None]
+    if not ok.all():
+        unit[~ok] = random_unit_vectors(rng, int((~ok).sum()))
+    return unit

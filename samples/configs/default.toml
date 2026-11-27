@@ -1,0 +1,3 @@
+# Defaults: 20 iterations, strut factor 2, centroid factor 2, omega 1.
+[layout]
+seed = 1

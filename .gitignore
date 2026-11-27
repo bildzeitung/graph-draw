@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments and tool caches
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Rendered output (regenerate with samples/render_all.sh)
+samples/svg/
+*.svg
+!docs/**/*.svg
+
+# OS metadata
+*:Zone.Identifier
+.DS_Store

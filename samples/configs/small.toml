@@ -1,0 +1,15 @@
+# For the tiny Appendix A graphs: large nodes and labels.
+# No centroid repulsion (L_c = 0), which gives the stable shapes Appendix A
+# describes: the three-vertex path straightens, the triangle is equilateral.
+[layout]
+centroid_factor = 0.0
+seed = 1
+
+[render]
+width = 300
+height = 300
+margin = 40
+node_radius = 8
+edge_width = 2
+labels = true
+font_size = 14

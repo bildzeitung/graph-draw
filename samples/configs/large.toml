@@ -1,0 +1,10 @@
+# For graphs with thousands of vertices: hide node markers, thin edges.
+[layout]
+seed = 1
+
+[render]
+width = 1000
+height = 1000
+node_radius = 0
+node_stroke_width = 0
+edge_width = 0.4

@@ -1,0 +1,14 @@
+# Thesis Fig. 5.1(b), 5.3(b): centroid factor 2, strut factor 16, interlevel scale 1.0, 20 iterations.
+[layout]
+iterations = 20
+strut_factor = 16.0
+centroid_factor = 2.0
+interlevel_scale = 1.0
+seed = 1
+
+[render]
+width = 1000
+height = 1000
+node_radius = 0.8
+node_stroke_width = 0
+edge_width = 0.4

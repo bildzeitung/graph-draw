@@ -1,0 +1,78 @@
+"""GraphML loading and whole-graph layout.
+
+Only simple (no self-loops, no duplicate edges), undirected, connected graphs
+are supported (thesis §1.1). They are rejected here so that the layout code
+never has to handle them.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import networkx as nx
+import numpy as np
+
+from .algorithm import ProgressFn, layout_connected
+from .config import LayoutConfig
+
+
+class UnsupportedGraphError(ValueError):
+    """The input graph is not a connected, undirected graph."""
+
+
+@dataclass
+class LaidOutGraph:
+    node_ids: list[str]
+    labels: list[str]
+    edges: np.ndarray  # (m, 2) indices into node_ids
+    positions: np.ndarray  # (n, 2)
+
+
+def load_graphml(path: str | Path) -> nx.Graph:
+    return nx.read_graphml(path)
+
+
+def check_supported(g: nx.Graph) -> None:
+    if g.is_directed():
+        raise UnsupportedGraphError(
+            'directed graphs are not supported; set edgedefault="undirected" in the GraphML file'
+        )
+    if g.number_of_nodes() == 0:
+        raise UnsupportedGraphError("the graph has no vertices")
+    loops = list(nx.selfloop_edges(g))
+    if loops:
+        raise UnsupportedGraphError(
+            f"self-loops are not supported; found {len(loops)}, e.g. on vertex {loops[0][0]!r}"
+        )
+    if g.is_multigraph():
+        parallel = [(u, v) for u, v in g.edges() if g.number_of_edges(u, v) > 1]
+        if parallel:
+            u, v = parallel[0]
+            raise UnsupportedGraphError(
+                f"duplicate edges are not supported; e.g. {u!r} -- {v!r} appears "
+                f"{g.number_of_edges(u, v)} times"
+            )
+    if not nx.is_connected(g):
+        k = nx.number_connected_components(g)
+        raise UnsupportedGraphError(f"the graph must be connected; it has {k} components")
+
+
+def layout_graph(
+    g: nx.Graph,
+    cfg: LayoutConfig,
+    label_attribute: str = "label",
+    progress: ProgressFn | None = None,
+) -> LaidOutGraph:
+    check_supported(g)
+    rng = np.random.default_rng(cfg.seed)
+    node_ids = [str(v) for v in g.nodes]
+    index = {v: i for i, v in enumerate(g.nodes)}
+    labels = [str(g.nodes[v].get(label_attribute, v)) for v in g.nodes]
+
+    edges = np.array([(index[u], index[v]) for u, v in g.edges()], dtype=np.int64).reshape(-1, 2)
+    if progress:
+        progress(f"{len(node_ids)} vertices, {len(edges)} edges")
+
+    positions = layout_connected(len(node_ids), edges, cfg, rng, progress)
+    return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions)
