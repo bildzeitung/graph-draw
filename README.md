@@ -82,7 +82,7 @@ src/graph_draw/
     multiscale.py         multi-scale driver, interlevel scale factor (§3.8-3.9, Alg. 5)
     graph_ops.py          sparse adjacency, neighbour-of-neighbour pairs
 tests/                    pytest suite, one file per module
-samples/                  thesis test graphs, configs, generator and render scripts
+samples/                  thesis test graphs, configs, generator, downloader and render scripts
 docs/thesis-main.pdf      the thesis
 ```
 
@@ -105,7 +105,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 ## Samples
 
-[`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
+[`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/download_real_world.py` fetches the six real-world graphs of §4.4 (crack, finan512, fe_ocean, add32, bcsstk31, bcsstk33) from the SuiteSparse Matrix Collection. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
 
 ## License
 

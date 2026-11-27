@@ -14,7 +14,9 @@ draw() {  # draw <graph> <config> [output-suffix]
     local graph=$1 config=$2 suffix=${3:-}
     [[ -f "$G/$graph.graphml" ]] || return 0
     echo "$graph${suffix:+ ($suffix)}"
-    uv run graph-draw "$G/$graph.graphml" -c "$C/$config.toml" -o "$OUT/$graph${suffix:+_$suffix}.svg"
+    local out="$OUT/$graph${suffix:+_$suffix}.svg"
+    mkdir -p "$(dirname "$out")"
+    uv run graph-draw "$G/$graph.graphml" -c "$C/$config.toml" -o "$out"
 }
 
 # Appendix A
@@ -42,3 +44,6 @@ draw grid_250x250 fig5_strut8_interlevel1.9 s8_w1.9       # Fig. 5.5(c)
 
 # Large graphs (generate.py --large)
 for g in hexagon_60000 rnd_grid_320 sierpinski_10 tree_06_06 spider_c; do draw "$g" large; done
+
+# Real-world graphs (download_real_world.py), smallest first; the largest take minutes
+for g in add32 crack bcsstk33 bcsstk31 finan512 fe_ocean; do draw "real_world/$g" large; done

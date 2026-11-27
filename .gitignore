@@ -21,3 +21,7 @@ samples/svg/
 # OS metadata
 *:Zone.Identifier
 .DS_Store
+
+# Real-world sample graphs (samples/download_real_world.py)
+samples/.cache/
+samples/graphs/real_world/

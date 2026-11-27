@@ -45,7 +45,7 @@ include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib", "-ra"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "samples"]
 
 [tool.coverage.run]
 source = ["graph_draw"]
@@ -68,8 +68,12 @@ select = [
     "RUF",
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["graph_draw", "download_real_world"]
+
 [tool.ty.environment]
 python-version = "3.11"
+extra-paths = ["samples"]
 
 [tool.ty.src]
 include = ["src", "tests", "samples"]

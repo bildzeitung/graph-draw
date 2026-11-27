@@ -3,9 +3,10 @@
 Test graphs rebuilt from the thesis ([`docs/thesis-main.pdf`](../docs/thesis-main.pdf)), with configs matching the parameter settings it names, and the rendered SVGs.
 
 ```bash
-uv run python samples/generate.py           # graphs/ and configs/ (graphs up to ~10k vertices)
-uv run python samples/generate.py --large   # also the 55k-100k vertex graphs
-samples/render_all.sh                       # svg/ (not tracked by git), about a minute without --large
+uv run python samples/generate.py              # graphs/ and configs/ (graphs up to ~10k vertices)
+uv run python samples/generate.py --large      # also the 55k-100k vertex graphs
+uv run python samples/download_real_world.py   # graphs/real_world/: the six real-world graphs
+samples/render_all.sh                          # svg/ (not tracked by git), about a minute without the extras
 ```
 
 Generation is seeded, so the files are reproducible. Every graph is simple, undirected and connected.
@@ -30,7 +31,32 @@ The `--large` option adds `hexagon_60000` (Fig. 4.3), `grid_250x250` (Ch. 5), `r
 Where the counts differ from Table 4.1:
 - **Spider graphs:** built from the description in §4.4, so their edge counts differ from Table 4.1 (2 250 against 2 494 for spider A). The thesis notes the same issue with its own reconstruction.
 - **Power-law graph:** the thesis doesn't give the Barabási–Albert edges-per-vertex parameter. These samples use m = 2.
-- **Not included:** the real-world graphs from the Walshaw collection (crack, finan 512, fe ocean, add 32, bcsstk 31/33). They would have to be downloaded, and they aren't generated here.
+
+## Real-world graphs (`graphs/real_world/`)
+
+`download_real_world.py` fetches the six real-world graphs of §4.4. The thesis took them from Chris Walshaw's partitioning archive, which now only offers them by email. So the script downloads the same matrices from the [SuiteSparse Matrix Collection](https://sparse.tamu.edu) and converts each one:
+- one vertex per row
+- one edge per off-diagonal nonzero, with the pattern made symmetric
+- only the largest connected component kept
+
+The archives are cached in `samples/.cache/`. Both the cache and the GraphML output (20–50 MB per large graph) are ignored by git. Pass graph names to fetch only some of them, `--list` to see them all, or `--force` to download again.
+
+| File | SuiteSparse | Thesis category | \|V\| | \|E\| | Table 4.1 | Layout time |
+|---|---|---|---:|---:|---|---:|
+| `crack` | AG-Monien/crack | kind | 10 240 | 30 380 | matches | 1 s |
+| `finan512` | Mulvey/finan512 | kind | 74 752 | 261 120 | \|V\| one lower | 23 s |
+| `fe_ocean` | DIMACS10/fe_ocean | kind | 143 437 | 409 593 | \|V\| one lower | 25 s |
+| `add32` | Hamm/add32 | challenging | 4 960 | 9 462 | matches | 1 s |
+| `bcsstk31` | HB/bcsstk31 | challenging | 35 586 | 572 913 | \|E\| one lower | 22 s |
+| `bcsstk33` | HB/bcsstk33 | challenging | 8 738 | 291 583 | matches | 12 s |
+
+Layout times are for the default settings on the machine this was developed on, and peak memory stays under 1 GB.
+
+On the mismatches:
+- **finan512 and fe_ocean:** the edge counts match exactly, so the extra vertex in Table 4.1 is probably an off-by-one.
+- **bcsstk31:** the matrix has two vertices joined only to each other. Dropping them gives exactly the thesis's 35 586 vertices, but it also removes their edge.
+
+`render_all.sh` draws these graphs with `large.toml` when they are present. At the default settings the dense ones (finan512, fe_ocean, bcsstk31/33) come out much murkier than the drawings in Figs. 4.4–4.6, and crack and finan512 show the centroid hole. The Chapter 4 parameter settings aren't given in the thesis, so no configs for them are included.
 
 ## Configs (`configs/`)
 
