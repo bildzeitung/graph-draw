@@ -97,3 +97,17 @@ def test_list_metrics(invoke):
     assert result.exit_code == 0
     assert "crossings_estimate" in result.stdout
     assert "lower" in result.stdout
+
+
+def test_negative_seed_exits_2(petersen_graphml, invoke):
+    result = invoke(app, petersen_graphml, "--seed", "-1")
+    assert result.exit_code == 2
+    assert "Traceback" not in result.stderr
+
+
+def test_negative_seed_in_config_is_a_config_error(tmp_path, petersen_graphml, invoke):
+    cfg = tmp_path / "c.toml"
+    cfg.write_text("[layout]\nseed = -3\n")
+    result = invoke(app, petersen_graphml, "-c", cfg)
+    assert result.exit_code == 2
+    assert "seed must be >= 0" in result.stderr

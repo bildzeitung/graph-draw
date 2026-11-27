@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import NoReturn
 
 import typer
@@ -19,14 +20,23 @@ from rich.progress import (
 )
 from rich.text import Text
 
+_PIPE_WIDTH = 160  # when not writing to a terminal, don't squeeze tables into 80 columns
+
+
+def _console(stderr: bool) -> Console:
+    console = Console(stderr=stderr, highlight=False)
+    if not console.is_terminal and "COLUMNS" not in os.environ:
+        console = Console(stderr=stderr, highlight=False, width=_PIPE_WIDTH)
+    return console
+
 
 def stderr_console() -> Console:
     """Console for progress, diagnostics and errors, keeping stdout for results."""
-    return Console(stderr=True, highlight=False)
+    return _console(stderr=True)
 
 
 def stdout_console() -> Console:
-    return Console(highlight=False)
+    return _console(stderr=False)
 
 
 def fail(prog: str, message: str, code: int) -> NoReturn:
@@ -59,12 +69,14 @@ class _EtaColumn(TimeRemainingColumn):
         return Text.assemble(("eta ", "progress.remaining"), super().render(task))
 
 
-def progress_bar(console: Console, *, counts: bool = True, transient: bool = True) -> Progress:
+def progress_bar(
+    console: Console, *, counts: bool = True, transient: bool = True, enabled: bool = True
+) -> Progress:
     """Spinner, description, bar, amount done, elapsed and remaining time.
 
     With an unknown total (``total=None``) the bar pulses and the amount and ETA
-    are left blank. The display is disabled when the console is not a terminal,
-    so logs and pipes stay clean.
+    are left blank. The display is disabled when ``enabled`` is false or the
+    console is not a terminal, so quiet runs, logs and pipes stay clean.
     """
     return Progress(
         SpinnerColumn(),
@@ -75,5 +87,5 @@ def progress_bar(console: Console, *, counts: bool = True, transient: bool = Tru
         _EtaColumn(),
         console=console,
         transient=transient,
-        disable=not console.is_terminal,
+        disable=not (enabled and console.is_terminal),
     )

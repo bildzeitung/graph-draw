@@ -10,7 +10,7 @@ the CGAL-style count.
 
 Counting uses a uniform grid (:mod:`._grid`) so that only nearby edges are
 tested, and each crossing is attributed to the one cell containing its
-crossing point. With Numba installed (``graph-draw[fast]``) the cells are
+crossing point. With Numba installed (the ``fast`` extra) the cells are
 processed in parallel; otherwise a vectorised NumPy implementation is used.
 """
 
@@ -42,7 +42,8 @@ def _use_numba(backend: Backend) -> bool:
     available = numba_available()
     if backend == "numba" and not available:
         raise RuntimeError(
-            "backend='numba' requested but Numba is not installed (pip install graph-draw[fast])"
+            "backend='numba' requested but Numba is not installed; install the 'fast' extra "
+            "(uv sync --extra fast, or uv tool install '.[fast]')"
         )
     return available
 

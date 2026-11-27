@@ -33,6 +33,14 @@ def test_values_are_read_and_ints_become_floats(tmp_path):
         ("[layout]\niterations = 2.5\n", "type int"),
         ("[render]\nlabels = 1\n", "true or false"),
         ("[render]\nmargin = 500\n", "margin"),
+        ("[layout]\nseed = -1\n", "seed must be >= 0"),
+        ("[layout]\nseed = true\n", "seed must be an integer"),
+        ("[layout]\nstrut_factor = nan\n", "finite"),
+        ("[layout]\ncentroid_factor = inf\n", "finite"),
+        ("[render]\nwidth = inf\n", "finite"),
+        ("[render]\nedge_opacity = 1.5\n", "edge_opacity"),
+        ("[render]\nfont_size = 0\n", "font_size"),
+        ("[render]\nedge_width = -1\n", "edge_width"),
     ],
 )
 def test_invalid_configs_are_rejected(tmp_path, text, message):
@@ -40,3 +48,12 @@ def test_invalid_configs_are_rejected(tmp_path, text, message):
     p.write_text(text)
     with pytest.raises(ValueError, match=message):
         load_config(p)
+
+
+def test_config_to_toml_escapes_control_characters(tmp_path):
+    from graph_draw.config import RenderConfig, config_to_toml
+
+    cfg = Config(render=RenderConfig(font_family='a\nb\t"c"\\d', label_attribute="é"))
+    path = tmp_path / "c.toml"
+    path.write_text(config_to_toml(cfg))
+    assert load_config(path) == cfg

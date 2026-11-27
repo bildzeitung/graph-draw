@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
 import typer
+from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
 from ._console import fail, progress_bar, stderr_console, stdout_console
-from .config import DEFAULT_CONFIG_TOML, load_config
+from .config import DEFAULT_CONFIG_TOML, Config, load_config
 from .graph import UnsupportedGraphError, layout_graph, load_graphml
 from .metrics import MetricResult, available_metrics, evaluate, get_metric
 from .svg import render_svg
@@ -63,7 +65,9 @@ def main(
             "-o", "--output", help="Output SVG file (default: input name with .svg; '-' for stdout)."
         ),
     ] = None,
-    seed: Annotated[int | None, typer.Option("--seed", help="Random seed (overrides layout.seed).")] = None,
+    seed: Annotated[
+        int | None, typer.Option("--seed", min=0, help="Random seed (overrides layout.seed).")
+    ] = None,
     verbose: Annotated[
         bool, typer.Option("-v", "--verbose", help="Print progress details to stderr.")
     ] = False,
@@ -104,6 +108,10 @@ def main(
         fail(PROG, f"config error: {exc}", 2)
     if seed is not None:
         cfg.layout.seed = seed
+        try:
+            cfg.layout.validate()
+        except ValueError as exc:
+            fail(PROG, f"--seed: {exc}", 2)
 
     err = stderr_console()
 
@@ -111,6 +119,33 @@ def main(
         if verbose:
             err.print(f"[dim]{escape(msg)}[/]", soft_wrap=True)
 
+    try:
+        results, svg = _run(input, cfg, metric_names, err, note)
+    except _Failure as f:
+        # Reported only after the transient progress display has closed, so it can't erase the message.
+        fail(PROG, f.message, f.code)
+
+    if output == "-":
+        sys.stdout.write(svg)
+    else:
+        out = Path(output) if output else input.with_suffix(".svg")
+        out.write_text(svg, encoding="utf-8")
+        note(f"wrote {out}")
+    if results:
+        err.print(metrics_table(results))
+
+
+class _Failure(Exception):
+    def __init__(self, message: str, code: int) -> None:
+        super().__init__(message)
+        self.message = message
+        self.code = code
+
+
+def _run(
+    input: Path, cfg: Config, metric_names: list[str], err: Console, note: Callable[[str], None]
+) -> tuple[dict[str, MetricResult], str]:
+    """Read, lay out, measure and render under a progress display. Raises _Failure on bad input."""
     with progress_bar(err, counts=False) as bar:
         task = bar.add_task(f"Reading {input.name}", total=None)
 
@@ -123,7 +158,7 @@ def main(
         try:
             g = load_graphml(input)
         except Exception as exc:  # networkx raises a variety of parse errors
-            fail(PROG, f"cannot read {input}: {exc}", 1)
+            raise _Failure(f"cannot read {input}: {exc}", 1) from exc
 
         stage("Laying out")
         t0 = time.perf_counter()
@@ -136,10 +171,10 @@ def main(
                 on_work=lambda done, total: bar.update(task, completed=done, total=total),
             )
         except UnsupportedGraphError as exc:
-            fail(PROG, f"{input}: {exc}", 1)
+            raise _Failure(f"{input}: {exc}", 1) from exc
         note(f"layout took {time.perf_counter() - t0:.2f}s")
 
-        results = {}
+        results: dict[str, MetricResult] = {}
         if metric_names:
             stage(f"Measuring {', '.join(metric_names)}")
             t0 = time.perf_counter()
@@ -148,15 +183,7 @@ def main(
 
         stage("Writing SVG")
         svg = render_svg(drawing, cfg.render)
-
-    if output == "-":
-        sys.stdout.write(svg)
-    else:
-        out = Path(output) if output else input.with_suffix(".svg")
-        out.write_text(svg, encoding="utf-8")
-        note(f"wrote {out}")
-    if results:
-        err.print(metrics_table(results))
+    return results, svg
 
 
 if __name__ == "__main__":

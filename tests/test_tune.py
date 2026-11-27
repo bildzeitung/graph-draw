@@ -159,6 +159,8 @@ def test_cli_quiet_prints_only_the_table(small_graphml, invoke):
         (["-p", "seed=1,2"], "cannot sweep"),
         (["--seeds", "0"], "greater than or equal to 1"),
         (["-j", "0"], "greater than or equal to 1"),
+        (["--seed-start", "-1"], "greater than or equal to 0"),
+        (["-p", "strut_factor=1,2", "-p", "strut_factor=4"], "more than once: strut_factor"),
     ],
 )
 def test_cli_argument_errors(small_graphml, invoke, args, message):

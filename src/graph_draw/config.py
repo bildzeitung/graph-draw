@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import math
 import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -28,6 +30,7 @@ class LayoutConfig:
     seed: int | None = None
 
     def validate(self) -> None:
+        _check_finite(self, "layout")
         if self.iterations < 0:
             raise ValueError("layout.iterations must be >= 0")
         for name in ("edge_strut_length", "strut_factor", "interlevel_scale"):
@@ -37,6 +40,8 @@ class LayoutConfig:
             raise ValueError("layout.centroid_factor must be >= 0")
         if self.coarsest_size < 2:
             raise ValueError("layout.coarsest_size must be >= 2")
+        if self.seed is not None and self.seed < 0:
+            raise ValueError("layout.seed must be >= 0")
 
 
 @dataclass
@@ -62,12 +67,26 @@ class RenderConfig:
     label_color: str = "#222222"
 
     def validate(self) -> None:
+        _check_finite(self, "render")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("render.width and render.height must be > 0")
         if self.margin < 0 or 2 * self.margin >= min(self.width, self.height):
             raise ValueError("render.margin must be >= 0 and smaller than half the canvas")
-        if self.node_radius < 0:
-            raise ValueError("render.node_radius must be >= 0")
+        for name in ("node_radius", "node_stroke_width", "edge_width"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"render.{name} must be >= 0")
+        if not 0 <= self.edge_opacity <= 1:
+            raise ValueError("render.edge_opacity must be between 0 and 1")
+        if self.font_size <= 0:
+            raise ValueError("render.font_size must be > 0")
+
+
+def _check_finite(section: LayoutConfig | RenderConfig, name: str) -> None:
+    """Reject nan and inf, which TOML allows but no setting can use."""
+    for f in fields(section):
+        value = getattr(section, f.name)
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"{name}.{f.name} must be a finite number, got {value}")
 
 
 @dataclass
@@ -86,7 +105,10 @@ def _apply(section_obj: Any, section_name: str, values: dict[str, Any]) -> None:
         current = getattr(section_obj, key)
         # Coerce ints to floats where a float is expected; reject other type mismatches.
         if isinstance(current, bool) or isinstance(value, bool):
-            if not (isinstance(current, bool) and isinstance(value, bool)):
+            if not isinstance(current, bool):
+                expected = "an integer" if current is None else f"of type {type(current).__name__}"
+                raise ValueError(f"[{section_name}] {key} must be {expected}, got {value!r}")
+            if not isinstance(value, bool):
                 raise ValueError(f"[{section_name}] {key} must be true or false")
         elif isinstance(current, float) and isinstance(value, int):
             value = float(value)
@@ -120,7 +142,8 @@ def _toml_value(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str):
-        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        # JSON string escapes (\n, \", \\, \uXXXX, ...) are valid TOML basic-string escapes.
+        return json.dumps(value)
     return repr(value)
 
 

@@ -405,7 +405,7 @@ def main(
         ),
     ] = None,
     seeds: Annotated[int, typer.Option("--seeds", min=1, help="Seeds per combination.")] = 5,
-    seed_start: Annotated[int, typer.Option("--seed-start", help="First seed.")] = 0,
+    seed_start: Annotated[int, typer.Option("--seed-start", min=0, help="First seed.")] = 0,
     metric_name: Annotated[str, typer.Option("--metric", help="Metric to optimise.")] = "crossings",
     metric_option: Annotated[
         list[str] | None,
@@ -430,7 +430,13 @@ def main(
 ) -> None:
     try:
         cfg = load_config(config)
-        grid = dict(parse_param(s) for s in param) if param else dict(DEFAULT_GRID)
+        pairs = [parse_param(s) for s in param] if param else list(DEFAULT_GRID.items())
+        repeated = sorted({n for n, _ in pairs if [m for m, _ in pairs].count(n) > 1})
+        if repeated:
+            raise ValueError(
+                f"parameter given more than once: {', '.join(repeated)}; list all its values in one -p"
+            )
+        grid = dict(pairs)
         options = dict(_parse_option(s) for s in metric_option or [])
         metric = get_metric(metric_name)
     except KeyError as exc:
@@ -474,7 +480,7 @@ def main(
 
     t0 = time.perf_counter()
     best_run: list[float | None] = [None]
-    with progress_bar(err) as bar:
+    with progress_bar(err, enabled=not quiet) as bar:
         task = bar.add_task("Tuning", total=total)
 
         def on_run(done: int, n: int, run: Run) -> None:
