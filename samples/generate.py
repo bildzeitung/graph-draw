@@ -13,12 +13,24 @@ Generation is seeded, so the files are reproducible.
 
 from __future__ import annotations
 
-import argparse
 import math
 import random
+from collections.abc import Callable
 from pathlib import Path
+from typing import Annotated
 
 import networkx as nx
+import typer
+from rich.console import Console
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+)
+from rich.table import Table
 
 HERE = Path(__file__).resolve().parent
 GRAPHS = HERE / "graphs"
@@ -164,7 +176,7 @@ def appendix_a() -> dict[str, nx.Graph]:
 # --------------------------------------------------------------------------- output
 
 
-def write(name: str, g: nx.Graph, labels: bool = False) -> None:
+def write(name: str, g: nx.Graph, labels: bool = False) -> tuple[int, int]:
     assert not g.is_directed() and nx.is_connected(g) and nx.number_of_selfloops(g) == 0
     g = nx.convert_node_labels_to_integers(g, ordering="sorted")
     h = nx.Graph()
@@ -172,7 +184,7 @@ def write(name: str, g: nx.Graph, labels: bool = False) -> None:
         h.add_node(f"n{v}", **({"label": f"v{v + 1}"} if labels else {}))
     h.add_edges_from((f"n{u}", f"n{v}") for u, v in g.edges)
     nx.write_graphml(h, GRAPHS / f"{name}.graphml")
-    print(f"  {name:28s} |V|={h.number_of_nodes():>7}  |E|={h.number_of_edges():>7}")
+    return h.number_of_nodes(), h.number_of_edges()
 
 
 THIN = """
@@ -222,7 +234,7 @@ FIGURE_CONFIGS = {
 }
 
 
-def write_configs() -> None:
+def write_configs() -> int:
     for name, text in CONFIGS_TOML.items():
         (CONFIGS / name).write_text(text)
     for name, (fig, centroid, strut, omega) in FIGURE_CONFIGS.items():
@@ -236,54 +248,91 @@ def write_configs() -> None:
             f"interlevel_scale = {omega}\n"
             "seed = 1\n" + THIN
         )
-    print(f"  wrote {len(CONFIGS_TOML) + len(FIGURE_CONFIGS)} configs to {CONFIGS.relative_to(HERE.parent)}/")
+    return len(CONFIGS_TOML) + len(FIGURE_CONFIGS)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--large", action="store_true", help="also generate the 55k-100k vertex graphs")
-    args = ap.parse_args()
+Job = tuple[str, str, Callable[[], nx.Graph], bool]  # section, file name, builder, labels
+
+
+def jobs(rng: random.Random, large: bool) -> list[Job]:
+    """Every graph to write, in a fixed order (the builders share one seeded RNG)."""
+    out: list[Job] = [("Appendix A", name, (lambda g=g: g), True) for name, g in appendix_a().items()]
+    for pct in (0, 10, 20, 30):
+        out.append(
+            (
+                "Ch. 4, Fig. 4.1",
+                f"grid50_edges_removed_{pct:02d}",
+                lambda p=pct: grid_edges_removed(50, p / 100, rng),
+                False,
+            )
+        )
+    out += [
+        ("Ch. 4, Fig. 4.2", "hexagon_294", lambda: hexagon_rings(7), False),
+        ("Ch. 4, Table 4.1", "rnd_grid_032", lambda: grid_vertices_removed(32, 0.03, rng), False),
+        ("Ch. 4, Table 4.1", "rnd_grid_100", lambda: grid_vertices_removed(100, 0.03, rng), False),
+        ("Ch. 4, Table 4.1", "sierpinski_06", lambda: sierpinski(6), False),
+        ("Ch. 4, Table 4.1", "sierpinski_08", lambda: sierpinski(8), False),
+        ("Ch. 4, Table 4.1", "tree_06_04", lambda: k_ary_tree(6, 4), False),
+        ("Ch. 4, Table 4.1", "tree_06_05", lambda: k_ary_tree(6, 5), False),
+        ("Ch. 4, Table 4.1", "spider_a", lambda: spider(1000), False),
+        ("Ch. 4, Table 4.1", "spider_b", lambda: spider(10000), False),
+        ("Ch. 5", "sierpinski_3282", lambda: sierpinski(7), False),
+        ("Ch. 5", "powerlaw_1000", lambda: power_law(1000, 2, SEED), False),
+    ]
+    if large:
+        out += [
+            ("Large, Fig. 4.3", "hexagon_60000", lambda: hexagon_rings(100), False),
+            ("Large, Ch. 5", "grid_250x250", lambda: nx.grid_2d_graph(250, 250), False),
+            ("Large, Table 4.1", "rnd_grid_320", lambda: grid_vertices_removed(320, 0.03, rng), False),
+            ("Large, Table 4.1", "sierpinski_10", lambda: sierpinski(10), False),
+            ("Large, Table 4.1", "tree_06_06", lambda: k_ary_tree(6, 6), False),
+            ("Large, Table 4.1", "spider_c", lambda: spider(100000), False),
+        ]
+    return out
+
+
+app = typer.Typer(add_completion=False, rich_markup_mode="rich")
+
+
+@app.command(help="Generate the thesis's synthetic test graphs and the sample configs.")
+def main(
+    large: Annotated[bool, typer.Option("--large", help="Also generate the 55k-100k vertex graphs.")] = False,
+) -> None:
     GRAPHS.mkdir(exist_ok=True)
     CONFIGS.mkdir(exist_ok=True)
-    rng = random.Random(SEED)
+    console = Console(stderr=True, highlight=False)
+    todo = jobs(random.Random(SEED), large)
 
-    print("Appendix A: small graphs")
-    for name, g in appendix_a().items():
-        write(name, g, labels=True)
+    table = Table(
+        title=f"Graphs written to {GRAPHS.relative_to(HERE.parent)}/",
+        title_justify="left",
+        header_style="bold",
+    )
+    for col, justify in (("source", "left"), ("file", "left"), ("|V|", "right"), ("|E|", "right")):
+        table.add_column(col, justify=justify)
 
-    print("Chapter 4: grids with edges removed (Fig. 4.1)")
-    for pct in (0, 10, 20, 30):
-        write(f"grid50_edges_removed_{pct:02d}", grid_edges_removed(50, pct / 100, rng))
+    progress = Progress(
+        SpinnerColumn(),
+        TextColumn("{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TimeElapsedColumn(),
+        console=console,
+        transient=True,
+        disable=not console.is_terminal,
+    )
+    with progress:
+        task = progress.add_task("Generating", total=len(todo))
+        for section, name, build, labels in todo:
+            progress.update(task, description=f"Generating {name}")
+            n, m = write(name, build(), labels=labels)
+            table.add_row(section, f"{name}.graphml", f"{n:,}", f"{m:,}")
+            progress.advance(task)
+        n_configs = write_configs()
 
-    print("Chapter 4: hexagon grids (Figs. 4.2, 4.3)")
-    write("hexagon_294", hexagon_rings(7))
-
-    print("Chapter 4: Hachul-Juenger test graphs (Table 4.1)")
-    write("rnd_grid_032", grid_vertices_removed(32, 0.03, rng))
-    write("rnd_grid_100", grid_vertices_removed(100, 0.03, rng))
-    write("sierpinski_06", sierpinski(6))
-    write("sierpinski_08", sierpinski(8))
-    write("tree_06_04", k_ary_tree(6, 4))
-    write("tree_06_05", k_ary_tree(6, 5))
-    write("spider_a", spider(1000))
-    write("spider_b", spider(10000))
-
-    print("Chapter 5: parameter study graphs")
-    write("sierpinski_3282", sierpinski(7))
-    write("powerlaw_1000", power_law(1000, 2, SEED))
-
-    if args.large:
-        print("Large graphs (--large)")
-        write("hexagon_60000", hexagon_rings(100))
-        write("grid_250x250", nx.grid_2d_graph(250, 250))
-        write("rnd_grid_320", grid_vertices_removed(320, 0.03, rng))
-        write("sierpinski_10", sierpinski(10))
-        write("tree_06_06", k_ary_tree(6, 6))
-        write("spider_c", spider(100000))
-
-    print("Configs")
-    write_configs()
+    console.print(table)
+    console.print(f"[dim]wrote {n_configs} configs to {CONFIGS.relative_to(HERE.parent)}/[/]")
 
 
 if __name__ == "__main__":
-    main()
+    app()

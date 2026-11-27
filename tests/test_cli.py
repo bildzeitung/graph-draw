@@ -2,58 +2,98 @@ import xml.etree.ElementTree as ET
 
 import networkx as nx
 
-from graph_draw.cli import main
+from graph_draw.cli import app
 
 
-def test_end_to_end(tmp_path, petersen_graphml):
+def test_end_to_end(tmp_path, petersen_graphml, invoke):
     cfg = tmp_path / "c.toml"
     cfg.write_text("[layout]\niterations = 10\nseed = 1\n[render]\nlabels = true\n")
     out = tmp_path / "g.svg"
-    assert main([str(petersen_graphml), "-c", str(cfg), "-o", str(out)]) == 0
+    assert invoke(app, petersen_graphml, "-c", cfg, "-o", out).exit_code == 0
     root = ET.parse(out).getroot()
     assert len(root.findall(".//{http://www.w3.org/2000/svg}text")) == 10
 
 
-def test_default_output_path_and_seed_flag(petersen_graphml):
-    assert main([str(petersen_graphml), "--seed", "3"]) == 0
+def test_default_output_path_and_seed_flag(petersen_graphml, invoke):
+    assert invoke(app, petersen_graphml, "--seed", 3).exit_code == 0
     first = petersen_graphml.with_suffix(".svg").read_text()
-    assert main([str(petersen_graphml), "--seed", "3"]) == 0
+    assert invoke(app, petersen_graphml, "--seed", 3).exit_code == 0
     assert petersen_graphml.with_suffix(".svg").read_text() == first
 
 
-def test_stdout_output(petersen_graphml, capsys):
-    assert main([str(petersen_graphml), "-o", "-"]) == 0
-    assert capsys.readouterr().out.startswith("<svg")
+def test_stdout_output_is_only_svg(petersen_graphml, invoke):
+    result = invoke(app, petersen_graphml, "-o", "-", "-v")
+    assert result.exit_code == 0
+    assert result.stdout.startswith("<svg")
+    assert "layout took" in result.stderr
 
 
-def test_print_default_config(capsys):
-    assert main(["--print-default-config"]) == 0
-    assert "[layout]" in capsys.readouterr().out
+def test_print_default_config(invoke):
+    result = invoke(app, "--print-default-config")
+    assert result.exit_code == 0
+    assert "[layout]" in result.stdout
 
 
-def test_rejects_unsupported_graph(tmp_path, capsys):
+def test_missing_input_exits_2(invoke):
+    result = invoke(app)
+    assert result.exit_code == 2
+    assert "input GraphML file is required" in result.stderr
+
+
+def test_rejects_unsupported_graph(tmp_path, invoke):
     src = tmp_path / "d.graphml"
     nx.write_graphml(nx.path_graph(4, create_using=nx.DiGraph), src)
-    assert main([str(src), "-o", str(tmp_path / "d.svg")]) == 1
-    assert "directed graphs are not supported" in capsys.readouterr().err
+    result = invoke(app, src, "-o", tmp_path / "d.svg")
+    assert result.exit_code == 1
+    assert "directed graphs are not supported" in result.stderr
     assert not (tmp_path / "d.svg").exists()
 
 
-def test_rejects_self_loop_file(make_graphml, capsys):
+def test_rejects_self_loop_file(make_graphml, invoke):
     src = make_graphml(
         '<node id="a"/><node id="b"/><edge source="a" target="b"/><edge source="b" target="b"/>'
     )
-    assert main([str(src)]) == 1
-    assert "self-loops" in capsys.readouterr().err
+    result = invoke(app, src)
+    assert result.exit_code == 1
+    assert "self-loops" in result.stderr
 
 
-def test_bad_config_exits_2(tmp_path, petersen_graphml, capsys):
+def test_bad_config_exits_2(tmp_path, petersen_graphml, invoke):
     cfg = tmp_path / "c.toml"
     cfg.write_text("[layout]\nbogus = 1\n")
-    assert main([str(petersen_graphml), "-c", str(cfg)]) == 2
-    assert "unknown key" in capsys.readouterr().err
+    result = invoke(app, petersen_graphml, "-c", cfg)
+    assert result.exit_code == 2
+    assert "unknown key" in result.stderr
 
 
-def test_unreadable_input_exits_1(tmp_path, capsys):
-    assert main([str(tmp_path / "missing.graphml")]) == 1
-    assert "cannot read" in capsys.readouterr().err
+def test_unreadable_input_exits_1(tmp_path, invoke):
+    result = invoke(app, tmp_path / "missing.graphml")
+    assert result.exit_code == 1
+    assert "cannot read" in result.stderr
+
+
+def test_bad_option_value_exits_2(petersen_graphml, invoke):
+    assert invoke(app, petersen_graphml, "--seed", "abc").exit_code == 2
+
+
+def test_metrics_option_prints_table(petersen_graphml, invoke):
+    result = invoke(app, petersen_graphml, "-o", "-", "-m", "crossings,crossings_estimate")
+    assert result.exit_code == 0
+    assert result.stdout.startswith("<svg")
+    assert "Layout metrics" in result.stderr
+    rows = [line for line in result.stderr.splitlines() if "crossings" in line]
+    assert any(line.split()[1] == "crossings" for line in rows)
+    assert any("crossings_estimate" in line and "per_edge" in line for line in rows)
+
+
+def test_unknown_metric_exits_2(petersen_graphml, invoke):
+    result = invoke(app, petersen_graphml, "-m", "nope")
+    assert result.exit_code == 2
+    assert "unknown metric" in result.stderr
+
+
+def test_list_metrics(invoke):
+    result = invoke(app, "--list-metrics")
+    assert result.exit_code == 0
+    assert "crossings_estimate" in result.stdout
+    assert "lower" in result.stdout

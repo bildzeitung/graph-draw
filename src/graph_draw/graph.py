@@ -13,7 +13,7 @@ from pathlib import Path
 import networkx as nx
 import numpy as np
 
-from .algorithm import ProgressFn, layout_connected
+from .algorithm import ProgressFn, WorkFn, layout_connected
 from .config import LayoutConfig
 
 
@@ -63,6 +63,7 @@ def layout_graph(
     cfg: LayoutConfig,
     label_attribute: str = "label",
     progress: ProgressFn | None = None,
+    on_work: WorkFn | None = None,
 ) -> LaidOutGraph:
     check_supported(g)
     rng = np.random.default_rng(cfg.seed)
@@ -74,5 +75,5 @@ def layout_graph(
     if progress:
         progress(f"{len(node_ids)} vertices, {len(edges)} edges")
 
-    positions = layout_connected(len(node_ids), edges, cfg, rng, progress)
+    positions = layout_connected(len(node_ids), edges, cfg, rng, progress, on_work)
     return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions)

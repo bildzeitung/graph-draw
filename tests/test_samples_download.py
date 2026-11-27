@@ -58,7 +58,39 @@ def test_read_matrix_reports_missing_member(tmp_path):
         dl.read_matrix(archive, "nothing")
 
 
-def test_unknown_graph_name_is_an_error(capsys):
-    with pytest.raises(SystemExit):
-        dl.main(["nope"])
-    assert "unknown graph" in capsys.readouterr().err
+def test_unknown_graph_name_is_an_error(invoke):
+    result = invoke(dl.app, "nope")
+    assert result.exit_code == 2
+    assert "unknown graph" in result.stderr
+
+
+def test_list_shows_every_graph(invoke):
+    result = invoke(dl.app, "--list")
+    assert result.exit_code == 0
+    for g in dl.GRAPHS:
+        assert g.name in result.stdout
+
+
+def test_fetch_uses_cache_and_reports_comparison(tmp_path, monkeypatch, invoke):
+    # A cached archive for a fake entry: no network access.
+    g = nx.petersen_graph()
+    buf = io.BytesIO()
+    scipy.io.mmwrite(buf, sp.coo_array(nx.to_scipy_sparse_array(g)), field="pattern", symmetry="symmetric")
+    data = buf.getvalue()
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    with tarfile.open(cache / "pet.tar.gz", "w:gz") as tar:
+        info = tarfile.TarInfo("pet/pet.mtx")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+    fake = dl.RealWorldGraph("pet", "Test", "pet", "kind", 10, 16)
+    monkeypatch.setattr(dl, "CACHE", cache)
+    monkeypatch.setattr(dl, "OUT", tmp_path / "out")
+    monkeypatch.setattr(dl, "HERE", tmp_path)
+    monkeypatch.setattr(dl, "BY_NAME", {"pet": fake})
+
+    result = invoke(dl.app, "pet")
+    assert result.exit_code == 0, result.stderr
+    assert "cache" in result.stderr
+    assert "differs: |E| -1" in result.stderr  # Petersen has 15 edges, the fake entry claims 16
+    assert nx.is_isomorphic(load_graphml(tmp_path / "out" / "pet.graphml"), g)

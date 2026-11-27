@@ -29,3 +29,16 @@ def petersen_graphml(tmp_path):
     path = tmp_path / "petersen.graphml"
     nx.write_graphml(nx.petersen_graph(), path)
     return path
+
+
+@pytest.fixture
+def invoke():
+    """Run a Typer app in-process: invoke(app, *args) -> Result with exit_code, stdout, stderr."""
+    from typer.testing import CliRunner
+
+    runner = CliRunner(env={"COLUMNS": "200", "NO_COLOR": "1"})
+
+    def run(app, *args):
+        return runner.invoke(app, [str(a) for a in args])
+
+    return run

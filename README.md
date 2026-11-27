@@ -10,11 +10,13 @@ The project uses [uv](https://docs.astral.sh/uv/) and needs Python 3.11 or newer
 uv sync
 ```
 
-To install the `graph-draw` command outside the project:
+To install the commands outside the project:
 
 ```bash
-uv tool install .
+uv tool install '.[fast]'
 ```
+
+The `fast` extra adds [Numba](https://numba.pydata.org/), which runs the edge-crossing metrics in parallel. Without it they fall back to a slower NumPy implementation. `uv sync` installs Numba as a development dependency.
 
 ## Usage
 
@@ -29,9 +31,16 @@ uv run graph-draw samples/graphs/hexagon_294.graphml -c samples/configs/default.
 | `-o, --output` | Output SVG. The default is the input path with `.svg`; `-` writes to stdout |
 | `--seed N` | Random seed. Overrides `layout.seed` |
 | `-v` | Prints the coarsening levels and timing to stderr |
+| `-m, --metrics NAMES` | Computes layout metrics (comma-separated, e.g. `crossings`) and prints them to stderr |
+| `--list-metrics` | Lists the available metrics |
 | `--print-default-config` | Prints a commented config with every key set to its default |
 
 Exit codes: 0 on success, 1 for an unreadable or unsupported graph, 2 for a bad config or bad arguments.
+
+The command-line tools are built with [Typer](https://typer.tiangolo.com/), so `--help` gives formatted help. Their output uses [Rich](https://rich.readthedocs.io/):
+- **Progress:** in a terminal, a progress display goes to stderr. It moves through reading, layout (a bar with an ETA, weighted by the size of each coarsening level), metrics and writing.
+- **Results:** metric results print as a table on stderr.
+- **Pipes and logs:** when output isn't a terminal, the progress display is switched off, and stdout carries only the SVG (with `-o -`) or the results.
 
 The package can also be used from Python:
 
@@ -67,6 +76,45 @@ Configs for the settings in the Chapter 5 figures are in [`samples/configs/`](sa
 
 `[render]` sets canvas size, margins, colours, node radius, edge width/opacity and labels. Set `node_radius = 0` to hide nodes on large graphs.
 
+## Layout metrics
+
+```bash
+uv run graph-draw samples/graphs/real_world/crack.graphml -o crack.svg -m crossings,crossings_estimate
+```
+
+| Metric | What it measures |
+|---|---|
+| `crossings` | Exact number of edge crossings. Details include `per_edge`, the crossings / \|E\| ratio of Table 4.2 |
+| `crossing_points` | Distinct crossing points, matching CGAL's sweep-line `compute_intersection_points`, which the thesis used: three edges through one point count once |
+| `crossings_estimate` | Estimate from the exact crossings of a random sample of edges, with a standard error. Options: `samples` (default 2000), `seed` |
+
+A crossing is two edges whose interiors meet at a single point. Edges that only share a vertex don't count, and neither do touching or collinear edges. Counting uses a uniform grid, so only nearby edges are tested, and each crossing is counted in the one cell that contains it. With Numba installed, the grid cells are processed in parallel. On a 24-core machine bcsstk31 (573k edges, 311 million crossings) takes about 5 s, and all the generated sample graphs take under 0.02 s.
+
+Metrics live in a registry (`graph_draw.metrics`). To add one, such as Hachul and Jünger's edge-length uniformity, write a function in a new module under `src/graph_draw/metrics/`, decorate it with `@register_metric(name, description)`, and import the module in `metrics/__init__.py`. It then works with `--metrics`, `evaluate()` and the tuner.
+
+## Parameter tuning
+
+`graph-draw-tune` grid-searches `[layout]` parameters, as in the Chapter 5 study. Every combination runs with several seeds in parallel worker processes and is scored by a metric (by default `crossings`). The results are ranked by their mean over the seeds.
+
+```bash
+uv run graph-draw-tune samples/graphs/sierpinski_3282.graphml \
+    -p strut_factor=1,2,4,8,16,32 -p centroid_factor=1,2,4,8,16,32 \
+    --seeds 5 --csv runs.csv --best best.toml --heatmap heatmap.svg
+```
+
+| Option | Meaning |
+|---|---|
+| `-c CONFIG` | Base config. The swept parameters override it |
+| `-p NAME=VALUES` | A parameter to sweep, as a list (`1,2,4`) or an inclusive range (`1.0:2.0:0.1`). Repeatable. Without `-p`, it sweeps `strut_factor` and `centroid_factor` over 1–32, the grid behind Figs. 5.1–5.4 |
+| `--seeds N`, `--seed-start S` | Seeds per combination (default 5, starting at 0) |
+| `--metric NAME`, `--metric-option K=V` | Metric to optimise and its options |
+| `-j N` | Worker processes (default: all cores) |
+| `--csv FILE` | Writes every run, with timings |
+| `--best FILE` | Writes the base config with the best parameters, ready for `graph-draw -c` |
+| `--heatmap FILE` | Writes an SVG heatmap of the mean metric, like Figs. 5.1(a)–5.4(a). Needs exactly two swept parameters |
+
+The example above runs 180 layouts in about 15 s on 24 cores. In a terminal, a progress bar shows runs done, the best single run so far and an ETA. The ranked table goes to stdout; progress, the best setting and the files written go to stderr. `-q` turns off everything except the table.
+
 ## Project layout
 
 ```
@@ -75,12 +123,18 @@ src/graph_draw/
   config.py               TOML config: [layout] and [render]
   graph.py                GraphML loading, input checks, layout of a whole graph
   svg.py                  SVG rendering
+  tune.py                 graph-draw-tune: parameter grid search and heatmap
   algorithm/              the thesis algorithm (chapter 3)
     smoothing.py          elastics, struts, centroid repulsion, Gauss-Seidel (§3.1-3.6, Alg. 2)
     coarsening.py         Walshaw matching (§3.7, Algs. 3-4)
     interpolation.py      averaging interpolation (§3.8, Alg. 6)
     multiscale.py         multi-scale driver, interlevel scale factor (§3.8-3.9, Alg. 5)
     graph_ops.py          sparse adjacency, neighbour-of-neighbour pairs
+  metrics/                layout-quality metrics
+    registry.py           register_metric, evaluate, MetricResult
+    crossings.py          exact, CGAL-style and sampled crossing counts
+    _grid.py              uniform segment grid shared by geometric metrics
+    _crossings_numba.py   parallel kernels (used when Numba is installed)
 tests/                    pytest suite, one file per module
 samples/                  thesis test graphs, configs, generator, downloader and render scripts
 docs/thesis-main.pdf      the thesis
@@ -105,7 +159,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 ## Samples
 
-[`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/download_real_world.py` fetches the six real-world graphs of §4.4 (crack, finan512, fe_ocean, add32, bcsstk31, bcsstk33) from the SuiteSparse Matrix Collection. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
+[`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/download_real_world.py` fetches the six real-world graphs of §4.4 (crack, finan512, fe_ocean, add32, bcsstk31, bcsstk33) from the SuiteSparse Matrix Collection, with download progress bars and a table comparing each graph with Table 4.1. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
 
 ## License
 

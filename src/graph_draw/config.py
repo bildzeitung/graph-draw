@@ -116,6 +116,32 @@ def load_config(path: str | Path | None) -> Config:
     return cfg
 
 
+def _toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return repr(value)
+
+
+def config_to_toml(cfg: Config, header: str = "") -> str:
+    """Serialise a config so that ``load_config`` reads it back unchanged.
+
+    ``header`` is emitted as ``#`` comment lines at the top. A ``seed`` of
+    ``None`` is left out (TOML has no null).
+    """
+    lines = [f"# {line}".rstrip() for line in header.splitlines()]
+    for name, section in (("layout", cfg.layout), ("render", cfg.render)):
+        if lines:
+            lines.append("")
+        lines.append(f"[{name}]")
+        for f in fields(section):
+            value = getattr(section, f.name)
+            if value is not None:
+                lines.append(f"{f.name} = {_toml_value(value)}")
+    return "\n".join(lines) + "\n"
+
+
 DEFAULT_CONFIG_TOML = """\
 # graph-draw configuration. Every key is optional; defaults are shown.
 

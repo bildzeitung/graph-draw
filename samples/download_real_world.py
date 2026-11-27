@@ -18,17 +18,30 @@ GraphML files of 20-50 MB.
 
 from __future__ import annotations
 
-import argparse
-import sys
 import tarfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 from xml.sax.saxutils import quoteattr
 
 import numpy as np
 import scipy.io
 import scipy.sparse as sp
+import typer
+from rich.console import Console
+from rich.markup import escape
+from rich.progress import (
+    BarColumn,
+    DownloadColumn,
+    Progress,
+    SpinnerColumn,
+    TaskID,
+    TextColumn,
+    TimeRemainingColumn,
+    TransferSpeedColumn,
+)
+from rich.table import Table
 from scipy.sparse.csgraph import connected_components
 
 HERE = Path(__file__).resolve().parent
@@ -63,17 +76,24 @@ GRAPHS = [
 BY_NAME = {g.name: g for g in GRAPHS}
 
 
-def download(g: RealWorldGraph, force: bool) -> Path:
+def download(
+    g: RealWorldGraph, force: bool, progress: Progress | None = None, task: TaskID | None = None
+) -> Path:
+    """Fetch the archive into the cache (unless already there) and return its path."""
     CACHE.mkdir(exist_ok=True)
     path = CACHE / f"{g.matrix}.tar.gz"
     if path.exists() and not force:
         return path
-    print(f"  downloading {g.url}")
     req = urllib.request.Request(g.url, headers={"User-Agent": USER_AGENT})
     tmp = path.with_suffix(".part")
     with urllib.request.urlopen(req, timeout=120) as resp, open(tmp, "wb") as fh:
-        while chunk := resp.read(1 << 20):
+        size = resp.headers.get("Content-Length")
+        if progress is not None and task is not None:
+            progress.update(task, total=int(size) if size else None, completed=0)
+        while chunk := resp.read(1 << 16):
             fh.write(chunk)
+            if progress is not None and task is not None:
+                progress.advance(task, len(chunk))
     tmp.replace(path)
     return path
 
@@ -127,52 +147,127 @@ def write_graphml(path: Path, n: int, edges: np.ndarray, source: str) -> None:
     tmp.replace(path)
 
 
-def fetch(g: RealWorldGraph, force: bool) -> bool:
-    """Download and convert one graph. Returns True when its size matches Table 4.1."""
-    print(f"{g.name}  ({g.group}/{g.matrix})")
-    archive = download(g, force)
+@dataclass(frozen=True)
+class Fetched:
+    graph: RealWorldGraph
+    vertices: int
+    edges: int
+    dropped: int
+    cached: bool
+
+    @property
+    def matches(self) -> bool:
+        return self.vertices == self.graph.thesis_vertices and self.edges == self.graph.thesis_edges
+
+
+def fetch(
+    g: RealWorldGraph, force: bool, progress: Progress | None = None, task: TaskID | None = None
+) -> Fetched:
+    """Download (or reuse) one archive, convert it and write its GraphML file."""
+    cached = (CACHE / f"{g.matrix}.tar.gz").exists() and not force
+    archive = download(g, force, progress, task)
+    if progress is not None and task is not None:
+        progress.update(task, description=f"{g.name}: converting", total=None)
     n, edges, dropped = matrix_to_graph(read_matrix(archive, g.matrix))
     write_graphml(OUT / f"{g.name}.graphml", n, edges, f"SuiteSparse {g.group}/{g.matrix}")
-
-    matches = n == g.thesis_vertices and len(edges) == g.thesis_edges
-    note = "" if matches else "   (differs from Table 4.1)"
-    print(
-        f"  |V|={n:>7} |E|={len(edges):>7}   thesis: |V|={g.thesis_vertices:>7} |E|={g.thesis_edges:>7}{note}"
-    )
-    if dropped:
-        print(f"  dropped {dropped} vertices outside the largest connected component")
-    print(f"  wrote {(OUT / f'{g.name}.graphml').relative_to(HERE.parent)}")
-    return matches
+    return Fetched(g, n, len(edges), dropped, cached)
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("names", nargs="*", metavar="NAME", help="graphs to fetch (default: all)")
-    ap.add_argument("--force", action="store_true", help="download again even if cached")
-    ap.add_argument("--list", action="store_true", help="list the available graphs and exit")
-    args = ap.parse_args(argv)
+def _difference(f: Fetched) -> str:
+    if f.matches:
+        return "matches"
+    parts = []
+    for label, ours, theirs in (
+        ("|V|", f.vertices, f.graph.thesis_vertices),
+        ("|E|", f.edges, f.graph.thesis_edges),
+    ):
+        if ours != theirs:
+            parts.append(f"{label} {ours - theirs:+,}")
+    return "differs: " + ", ".join(parts)
 
-    if args.list:
+
+app = typer.Typer(add_completion=False, rich_markup_mode="rich")
+
+
+@app.command(
+    help="Download the thesis's real-world test graphs from SuiteSparse and convert them to GraphML."
+)
+def main(
+    names: Annotated[
+        list[str] | None, typer.Argument(help="Graphs to fetch (default: all).", show_default=False)
+    ] = None,
+    force: Annotated[bool, typer.Option("--force", help="Download again even if cached.")] = False,
+    list_graphs: Annotated[bool, typer.Option("--list", help="List the available graphs and exit.")] = False,
+) -> None:
+    console = Console(stderr=True, highlight=False)
+    if list_graphs:
+        table = Table(header_style="bold")
+        for col in ("graph", "category", "|V| (Table 4.1)"):
+            table.add_column(col, no_wrap=True)
+        table.add_column("source", overflow="fold")
         for g in GRAPHS:
-            print(f"{g.name:10s} {g.category:12s} {g.thesis_vertices:>7} vertices  {g.url}")
-        return 0
+            table.add_row(g.name, g.category, f"{g.thesis_vertices:,}", g.url)
+        Console().print(table)
+        return
 
-    unknown = [name for name in args.names if name not in BY_NAME]
+    names = names or []
+    unknown = [name for name in names if name not in BY_NAME]
     if unknown:
-        ap.error(f"unknown graph(s): {', '.join(unknown)}; choose from {', '.join(BY_NAME)}")
+        console.print(
+            f"[bold red]error:[/] unknown graph(s): {escape(', '.join(unknown))}; "
+            f"choose from {', '.join(BY_NAME)}",
+            soft_wrap=True,
+        )
+        raise typer.Exit(2)
 
-    failed = []
-    for g in [BY_NAME[name] for name in args.names] if args.names else GRAPHS:
-        try:
-            fetch(g, args.force)
-        except (OSError, ValueError) as exc:
-            print(f"  failed: {exc}", file=sys.stderr)
-            failed.append(g.name)
+    progress = Progress(
+        SpinnerColumn(),
+        TextColumn("{task.description}"),
+        BarColumn(),
+        DownloadColumn(),
+        TransferSpeedColumn(),
+        TimeRemainingColumn(),
+        console=console,
+        transient=True,
+        disable=not console.is_terminal,
+    )
+    fetched: list[Fetched] = []
+    failed: list[tuple[str, str]] = []
+    with progress:
+        for g in [BY_NAME[name] for name in names] if names else GRAPHS:
+            task = progress.add_task(f"{g.name}: downloading", total=None)
+            try:
+                fetched.append(fetch(g, force, progress, task))
+            except (OSError, ValueError, KeyError) as exc:
+                failed.append((g.name, str(exc)))
+            progress.remove_task(task)
+
+    table = Table(
+        title=f"Real-world graphs written to {OUT.relative_to(HERE.parent)}/",
+        title_justify="left",
+        header_style="bold",
+    )
+    for col, justify in (
+        ("graph", "left"), ("from", "left"), ("|V|", "right"), ("|E|", "right"), ("vs Table 4.1", "left"),
+        ("dropped", "right"),
+    ):  # fmt: skip
+        table.add_column(col, justify=justify, no_wrap=True)
+    for f in fetched:
+        table.add_row(
+            f.graph.name,
+            "[dim]cache[/]" if f.cached else "download",
+            f"{f.vertices:,}",
+            f"{f.edges:,}",
+            _difference(f),
+            f"{f.dropped:,}" if f.dropped else "",
+        )
+    if fetched:
+        console.print(table)
+    for name, message in failed:
+        console.print(f"[bold red]failed:[/] {escape(name)}: {escape(message)}", soft_wrap=True)
     if failed:
-        print(f"failed: {', '.join(failed)}", file=sys.stderr)
-        return 1
-    return 0
+        raise typer.Exit(1)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    app()
