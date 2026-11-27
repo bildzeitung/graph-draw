@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Elastic-based multi-scale graph drawing: GraphML in, SVG out"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["graph drawing", "graph layout", "force-directed", "multi-scale", "graphml", "svg"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -38,7 +40,7 @@ build-backend = "hatchling.build"
 packages = ["src/graph_draw"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "pyproject.toml"]
+include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

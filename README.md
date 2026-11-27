@@ -106,3 +106,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 ## Samples
 
 [`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
