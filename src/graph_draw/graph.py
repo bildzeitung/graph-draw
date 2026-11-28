@@ -65,6 +65,7 @@ def layout_graph(
     progress: ProgressFn | None = None,
     on_work: WorkFn | None = None,
     dimensions: int = 2,
+    flatten_levels: int = 0,
 ) -> LaidOutGraph:
     check_supported(g)
     rng = np.random.default_rng(cfg.seed)
@@ -76,5 +77,14 @@ def layout_graph(
     if progress:
         progress(f"{len(node_ids)} vertices, {len(edges)} edges")
 
-    positions = layout_connected(len(node_ids), edges, cfg, rng, progress, on_work, dimensions=dimensions)
+    positions = layout_connected(
+        len(node_ids),
+        edges,
+        cfg,
+        rng,
+        progress,
+        on_work,
+        dimensions=dimensions,
+        flatten_levels=flatten_levels,
+    )
     return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions)

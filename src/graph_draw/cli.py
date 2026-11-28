@@ -1,4 +1,4 @@
-"""graph-draw: GraphML + config -> SVG."""
+"""graph-draw: GraphML + config -> SVG, or an interactive HTML viewer (2D or 3D)."""
 
 from __future__ import annotations
 
@@ -15,12 +15,16 @@ from rich.table import Table
 
 from ._console import fail, progress_bar, stderr_console, stdout_console
 from .algorithm import LayoutError
+from .algorithm.multiscale import principal_projection
 from .config import DEFAULT_CONFIG_TOML, Config, load_config
-from .graph import UnsupportedGraphError, layout_graph, load_graphml
+from .graph import LaidOutGraph, UnsupportedGraphError, layout_graph, load_graphml
+from .html import render_html
 from .metrics import MetricResult, available_metrics, evaluate, get_metric
 from .svg import render_svg
 
 PROG = "graph-draw"
+FORMATS = ("svg", "html")
+PLANAR_METRICS = ("crossings", "crossing_points", "crossings_estimate")  # need a 2D drawing
 
 app = typer.Typer(add_completion=False, rich_markup_mode="rich")
 
@@ -63,9 +67,30 @@ def main(
     output: Annotated[
         str | None,
         typer.Option(
-            "-o", "--output", help="Output SVG file (default: input name with .svg; '-' for stdout)."
+            "-o",
+            "--output",
+            help="Output file, .svg or .html (default: input name with the format's suffix; '-' for stdout).",
         ),
     ] = None,
+    output_format: Annotated[
+        str | None,
+        typer.Option(
+            "-f",
+            "--format",
+            help="svg, or html: an interactive viewer (drag, zoom; rotate in 3D). "
+            "Default: from the output suffix, else svg for 2D and html for 3D.",
+        ),
+    ] = None,
+    dimensions: Annotated[
+        int,
+        typer.Option(
+            "-d",
+            "--dimensions",
+            min=2,
+            max=3,
+            help="Lay out in 2 or 3 dimensions. An SVG of a 3D layout shows its two principal axes.",
+        ),
+    ] = 2,
     preset: Annotated[
         str | None,
         typer.Option(
@@ -111,6 +136,16 @@ def main(
             get_metric(name)
         except KeyError as exc:
             fail(PROG, exc.args[0], 2)
+        if dimensions == 3 and name in PLANAR_METRICS:
+            fail(PROG, f"metric {name!r} needs a 2D layout; drop it or use --dimensions 2", 2)
+    fmt = output_format
+    if fmt is None and output not in (None, "-"):
+        suffix = Path(output).suffix.lower().lstrip(".")
+        fmt = suffix if suffix in FORMATS else None
+    if fmt is None:
+        fmt = "html" if dimensions == 3 else "svg"
+    if fmt not in FORMATS:
+        fail(PROG, f"--format must be one of {', '.join(FORMATS)}, not {fmt!r}", 2)
     try:
         cfg = load_config(config, preset)
     except (OSError, ValueError) as exc:
@@ -129,16 +164,16 @@ def main(
             err.print(f"[dim]{escape(msg)}[/]", soft_wrap=True)
 
     try:
-        results, svg = _run(input, cfg, metric_names, err, note)
+        results, text = _run(input, cfg, metric_names, err, note, dimensions, fmt)
     except _Failure as f:
         # Reported only after the transient progress display has closed, so it can't erase the message.
         fail(PROG, f.message, f.code)
 
     if output == "-":
-        sys.stdout.write(svg)
+        sys.stdout.write(text)
     else:
-        out = Path(output) if output else input.with_suffix(".svg")
-        out.write_text(svg, encoding="utf-8")
+        out = Path(output) if output else input.with_suffix(f".{fmt}")
+        out.write_text(text, encoding="utf-8")
         note(f"wrote {out}")
     if results:
         err.print(metrics_table(results))
@@ -152,7 +187,13 @@ class _Failure(Exception):
 
 
 def _run(
-    input: Path, cfg: Config, metric_names: list[str], err: Console, note: Callable[[str], None]
+    input: Path,
+    cfg: Config,
+    metric_names: list[str],
+    err: Console,
+    note: Callable[[str], None],
+    dimensions: int = 2,
+    fmt: str = "svg",
 ) -> tuple[dict[str, MetricResult], str]:
     """Read, lay out, measure and render under a progress display. Raises _Failure on bad input."""
     with progress_bar(err, counts=False) as bar:
@@ -178,6 +219,7 @@ def _run(
                 label_attribute=cfg.render.label_attribute,
                 progress=note,
                 on_work=lambda done, total: bar.update(task, completed=done, total=total),
+                dimensions=dimensions,
             )
         except (UnsupportedGraphError, LayoutError) as exc:
             raise _Failure(f"{input}: {exc}", 1) from exc
@@ -190,9 +232,15 @@ def _run(
             results = evaluate(drawing, metric_names)
             note(f"metrics took {time.perf_counter() - t0:.2f}s")
 
-        stage("Writing SVG")
-        svg = render_svg(drawing, cfg.render)
-    return results, svg
+        stage(f"Writing {fmt.upper()}")
+        if fmt == "html":
+            text = render_html(drawing, cfg.render, title=input.stem)
+        else:
+            if drawing.positions.shape[1] > 2:
+                flat = principal_projection(drawing.positions, 2)
+                drawing = LaidOutGraph(drawing.node_ids, drawing.labels, drawing.edges, flat)
+            text = render_svg(drawing, cfg.render)
+    return results, text
 
 
 if __name__ == "__main__":

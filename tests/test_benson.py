@@ -54,6 +54,29 @@ def test_round_robin_gives_every_vertex_a_strut_and_respects_threshold():
     assert len(pairs) <= int(np.ceil(degree).sum())
 
 
+@pytest.mark.parametrize("alpha", [0.5, 1.0, 3.0])
+@pytest.mark.parametrize("graph", ["ba", "grid", "tree", "star"])
+def test_compiled_samplers_match_python(graph, alpha):
+    pytest.importorskip("numba")
+    g = {
+        "ba": nx.barabasi_albert_graph(300, 4, seed=3),
+        "grid": nx.grid_2d_graph(12, 15),
+        "tree": nx.balanced_tree(3, 4),
+        "star": nx.star_graph(40),
+    }[graph]
+    g = nx.convert_node_labels_to_integers(g)
+    n, e = g.number_of_nodes(), np.array(list(g.edges))
+    degree = np.bincount(e.ravel(), minlength=n)
+    pairs = neighbour_of_neighbour_pairs(n, e)
+    for seed in range(3):
+        fast = cap_struts(pairs, degree, alpha, np.random.default_rng(seed))
+        slow = cap_struts(pairs, degree, alpha, np.random.default_rng(seed), compiled=False)
+        assert np.array_equal(fast, slow)
+        fast = round_robin_struts(n, e, degree, alpha, np.random.default_rng(seed))
+        slow = round_robin_struts(n, e, degree, alpha, np.random.default_rng(seed), compiled=False)
+        assert np.array_equal(fast, slow)
+
+
 def test_more_alpha_keeps_more_struts():
     n, e, _ = _graph()
     sizes = [len(choose_struts(n, e, "cap", a, np.random.default_rng(0))) for a in (1, 2, 4, 8)]

@@ -16,20 +16,25 @@ To install the commands outside the project:
 uv tool install '.[fast]'
 ```
 
-The `fast` extra adds [Numba](https://numba.pydata.org/), which runs the edge-crossing metrics in parallel. Without it they fall back to a slower NumPy implementation. `uv sync` installs Numba as a development dependency.
+The `fast` extra adds [Numba](https://numba.pydata.org/), which runs the edge-crossing metrics in parallel and compiles the strut samplers. Without it they fall back to slower NumPy and Python implementations with the same results. `uv sync` installs Numba as a development dependency.
 
 ## Usage
 
 ```bash
 uv run graph-draw samples/graphs/hexagon_294.graphml -c samples/configs/default.toml -o hexagon.svg
+uv run graph-draw samples/graphs/real_world/3elt.graphml -d 3          # 3elt.html, a 3D viewer
 ```
+
+The HTML viewer is a single file with no external scripts, so it opens offline.
 
 | Option | Meaning |
 |---|---|
 | `input` | GraphML file. The graph must be simple (no self-loops or duplicate edges), undirected and connected (thesis §1.1). Any other input is rejected with exit code 1 |
 | `-c, --config` | TOML config file. If you leave it out, the defaults are used |
 | `--preset NAME` | Starts `[layout]` from a preset: `default`, or `thesis` for the thesis defaults. Overrides the config file's `preset` key |
-| `-o, --output` | Output SVG. The default is the input path with `.svg`; `-` writes to stdout |
+| `-o, --output` | Output file, `.svg` or `.html`. The default is the input path with the format's suffix; `-` writes to stdout |
+| `-f, --format` | `svg`, or `html` for an interactive viewer: drag, zoom, hover for labels, and rotate in 3D. The default comes from the output suffix, else `svg` in 2D and `html` in 3D |
+| `-d, --dimensions` | `2` (default) or `3`. An SVG of a 3D layout shows its two widest principal axes, and crossing metrics are refused in 3D |
 | `--seed N` | Random seed. Overrides `layout.seed` |
 | `-v` | Prints the coarsening levels and timing to stderr |
 | `-m, --metrics NAMES` | Computes layout metrics (comma-separated, e.g. `crossings`) and prints them to stderr |
@@ -137,6 +142,7 @@ src/graph_draw/
   config.py               TOML config: [layout] and [render]
   graph.py                GraphML loading, input checks, layout of a whole graph
   svg.py                  SVG rendering
+  html.py                 interactive HTML viewer (2D and 3D)
   tune.py                 graph-draw-tune: parameter grid search and heatmap
   algorithm/              the thesis algorithm (chapter 3)
     smoothing.py          elastics, struts, centroid repulsion, Gauss-Seidel (§3.1-3.6, Alg. 2)
@@ -144,6 +150,7 @@ src/graph_draw/
     interpolation.py      averaging interpolation (§3.8, Alg. 6)
     multiscale.py         multi-scale driver, interlevel scale factor (§3.8-3.9, Alg. 5)
     graph_ops.py          sparse adjacency, neighbour-of-neighbour pairs
+    struts.py             strut samplers (Benson); _struts_numba.py compiles them
   metrics/                layout-quality metrics
     registry.py           register_metric, evaluate, MetricResult
     crossings.py          exact, CGAL-style and sampled crossing counts
@@ -191,7 +198,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 The most useful finding: with ω around 1.5, centroid repulsion can be switched off, and that gives the best mesh layouts seen so far.
 
-[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs. [`docs/omega/`](docs/omega/README.md) finds a rule for choosing ω per graph: keep ω 1.5, but raise it on coarsening levels where pruning collapsed leaves (`interlevel_mode = "excess"`). It is identical on graphs without leaves, cuts crossings 2–40× on trees, and is now the default. [`docs/clustering/`](docs/clustering/README.md) reproduces thesis Fig. 6.1: the layout separates clusters far better than Fruchterman–Reingold, and with strut factor 32, cap sampling and 3D it also separates sparse LFR communities. Strut factor 32 is now the default.
+[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs. [`docs/omega/`](docs/omega/README.md) finds a rule for choosing ω per graph: keep ω 1.5, but raise it on coarsening levels where pruning collapsed leaves (`interlevel_mode = "excess"`). It is identical on graphs without leaves, cuts crossings 2–40× on trees, and is now the default. [`docs/clustering/`](docs/clustering/README.md) reproduces thesis Fig. 6.1: the layout separates clusters far better than Fruchterman–Reingold, and with strut factor 32, cap sampling and 3D it also separates sparse LFR communities. Strut factor 32 is now the default. [`docs/sampling3d/`](docs/sampling3d/README.md) compiles the strut samplers, which makes sampling a real speed-up (finan512 13.1 s → 5.8 s), but finds no graph statistic that picks a sampler: keep all struts, and use `strut_sampling = "cap"` for community graphs. 3D layouts are better on almost every graph that isn't a flat mesh (bcsstk33 kNN quality 0.19 → 0.87), so the CLI now writes them, with an interactive viewer. A 3D start doesn't improve a 2D layout.
 
 ## Research program
 

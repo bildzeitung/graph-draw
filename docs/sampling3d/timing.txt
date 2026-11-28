@@ -1,0 +1,5 @@
+graph all cap2 cap1 3d-all
+bcsstk33 4.8 3.6 2.9 6.3
+bcsstk31 9.4 9.2 9.3 18.3
+finan512 13.1 8.6 5.8 21.4
+fe_ocean 21.8 21.3 18.9 29.3

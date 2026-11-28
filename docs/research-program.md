@@ -25,8 +25,8 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 2.6 | Quality beyond crossings | Do fewer crossings mean better drawings? | Shape quality, stress and community separation added; still to add H&J edge-length uniformity and crossing angle | M | In progress |
 | 2.7 | Cost on hub-heavy graphs | Can neighbour-of-neighbour struts stay affordable around hubs? | Time pruned coarsening and the samplers on stars, trees, add32 | S | In progress |
 | 2.8 | Statistical power | Which conclusions survive more seeds? | Re-run key comparisons with 10+ seeds and confidence intervals | S | In progress |
-| 2.9 | Graph-adaptive strut sampling | Can the strut sampler be picked per graph and be a real speed win? | Compiled cap and round-robin samplers; pick by regime (2.2); time on hub-heavy graphs | M | Not started |
-| 2.10 | 3D layouts | Are 3D layouts worth exposing, and do they help 2D? | 3D on the real-world graphs; a 3D output format; 3D layout flattened as a 2D start | M | Not started |
+| 2.9 | Graph-adaptive strut sampling | Can the strut sampler be picked per graph and be a real speed win? | Compiled cap and round-robin samplers; pick by regime (2.2); time on hub-heavy graphs | M | Done |
+| 2.10 | 3D layouts | Are 3D layouts worth exposing, and do they help 2D? | 3D on the real-world graphs; a 3D output format; 3D layout flattened as a 2D start | M | Done |
 | 4.1 | Baseline comparison | How does graph-draw compare with current methods on the same graphs? | Run Graphviz sfdp, an SGD stress layout and ForceAtlas2 on the sample and real-world graphs | M | Not started |
 | 4.2 | Standard benchmarks and metrics | Are results here comparable with the literature? | Stress and neighbourhood preservation added; adopt benchmark sets from Di Bartolomeo et al. | M | In progress |
 | 4.3 | Stress-based refinement | Does an SGD stress pass at the finest level improve drawings? | Finest-level SGD refinement against current smoothing, scored on crossings and stress | M | Not started |
@@ -42,10 +42,9 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 
 **What to do next (after the follow-up experiments).**
 
-1. **2.9, 2.10:** adaptive sampling and 3D. 3D is now the strongest lever for community graphs.
-2. **4.5:** sampled long-range repulsion, the remaining gap to Fruchterman–Reingold on nearly disjoint communities.
+1. **4.5:** sampled long-range repulsion, the remaining gap to Fruchterman–Reingold on nearly disjoint communities.
 
-Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). 2.9 and 2.10 are done: compiled samplers, but no rule to pick one; 3D is better on most graphs and the CLI writes it ([`docs/sampling3d/`](sampling3d/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -143,6 +142,8 @@ Neighbour-of-neighbour struts grow with the sum of squared degrees. A 300-leaf s
 
 Two now exist. Pruned coarsening made a star 40× faster (3.1). The cap and round-robin samplers (3.2) keep 12–50% of struts, but they are pure Python and slower than the sparse product they replace. A compiled sampler is 2.9.
 
+**Update (Nov 28, 2026):** the samplers are compiled (2.9). Cap sampling now cuts finan512 from 13.1 s to 5.8 s, and bcsstk33 from 4.8 s to 2.9 s.
+
 ### 2.8 Statistical power
 
 Most comparisons used 3–5 seeds, so differences under about 10–20% are noise. The headline results (ω over strut factor; scenario 2 over scenario 1; the two iteration regimes) are far larger. The close calls should be re-run with 10 or more seeds before anything is built on them, for example strut factors along the ω plateau.
@@ -156,12 +157,16 @@ The two samplers suit different graphs (3.2). Cap sampling separates communities
 - Is there a hybrid that does both?
 - Compiled (Numba) versions are needed before timing on hub-heavy graphs, where struts grow with the square of degree.
 
+**Result (Nov 28, 2026):** both samplers are now compiled with Numba, 15–20× faster with identical struts, so sampling is a real speed-up: finan512 takes 5.8 s with cap sampling against 13.1 s with all struts. No statistic picks the sampler. All struts and cap α 2 tie overall, and the oracle (regret 1.03 against 1.11) gains mostly on LFR. The best rules (mean degree above 15, or more than 3 distance-two pairs per edge) reach 1.07 by rediscovering the LFR graphs, and the clustering coefficient overlaps between graphs the cap helps and hurts. Round-robin is never clearly best, so no hybrid is needed. The sampler stays a user choice: all struts by default, cap for community graphs. See [`docs/sampling3d/`](sampling3d/README.md).
+
 ### 2.10 3D layouts
 
 3D cost the same as 2D and scored better on most graphs: 3elt kNN quality rose from 0.34 to 0.88, and LFR community separation doubled. Only flat meshes like crack gained nothing. Three questions:
 - Does it hold on the real-world graphs?
 - What 3D output should the CLI write? SVG is flat: glTF, or an interactive HTML viewer.
 - Does a 3D layout, flattened, make a better start for a 2D one? Layouts in 3D can untangle folds that 2D cannot.
+
+**Result (Nov 28, 2026):** yes on the real-world graphs. bcsstk33 kNN quality rises from 0.19 to 0.87, fe_ocean from 0.15 to 0.49 and 3elt from 0.65 to 0.89; crack is unchanged. 3D has the lowest regret on every measure except community separation, where 3D with cap sampling is best. Large graphs take 1.3–2× as long. The CLI now takes `--dimensions 3` and writes a self-contained interactive HTML viewer (`--format html`, also for 2D). A 3D start doesn't help 2D: the more levels laid out in 3D before projecting, the more crossings. See [`docs/sampling3d/`](sampling3d/README.md).
 
 ## Pillar 3: your ideas
 

@@ -120,6 +120,16 @@ def edge_strut_lengths(cfg: LayoutConfig, levels: list[Level]) -> np.ndarray:
     return out
 
 
+def principal_projection(pos: np.ndarray, dims: int) -> np.ndarray:
+    """Positions projected onto their ``dims`` principal axes (largest spread first)."""
+    centred = pos - pos.mean(axis=0)
+    if len(pos) <= 1:
+        return centred[:, :dims].copy()
+    _, _, vt = np.linalg.svd(centred, full_matrices=False)
+    projected: np.ndarray = centred @ vt[:dims].T
+    return projected
+
+
 def layout_connected(
     n: int,
     edges: np.ndarray,
@@ -131,6 +141,7 @@ def layout_connected(
     schedule: IterationSchedule | None = None,
     observer: IterationObserver | None = None,
     dimensions: int = 2,
+    flatten_levels: int = 0,
 ) -> np.ndarray:
     """Lay out a simple connected graph and return its ``(n, dimensions)`` vertex positions.
 
@@ -146,9 +157,14 @@ def layout_connected(
 
     ``schedule`` and ``observer`` support studies of the iteration count: the
     first overrides cfg.iterations per level, the second sees every iteration.
+
+    ``flatten_levels`` > 0 (with ``dimensions`` = 3) lays out the coarse levels
+    in 3D and the finest ``flatten_levels`` levels in 2D: on reaching them the
+    3D layout is projected onto its two principal axes. The result is 2D.
     """
+    out_dims = 2 if flatten_levels > 0 else dimensions
     if n <= 1:
-        return np.zeros((n, dimensions))
+        return np.zeros((n, out_dims))
 
     levels = build_hierarchy(n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned")
     edge_lengths = edge_strut_lengths(cfg, levels)
@@ -165,11 +181,14 @@ def layout_connected(
         level = levels[k]
         edge_len = float(edge_lengths[k])
         nn_len, c_len = cfg.strut_factor * edge_len, cfg.centroid_factor * edge_len
+        dims_k = out_dims if k < flatten_levels else dimensions
         if k == top:  # random initial placement of the coarsest graph
             spread = edge_len * max(1.0, float(np.sqrt(level.n)))
-            pos = rng.uniform(-spread, spread, size=(level.n, dimensions))
+            pos = rng.uniform(-spread, spread, size=(level.n, dims_k))
         else:
             pos = interpolate(level, pos, edge_len, rng)
+            if pos.shape[1] > dims_k:
+                pos = principal_projection(pos, dims_k)
         iterations = schedule(k, top, level) if schedule else cfg.iterations
         watch = (lambda i, p, k=k, level=level: observer(k, level, i, p)) if observer else None
         struts = choose_struts(level.n, level.edges, cfg.strut_sampling, cfg.strut_alpha, rng)

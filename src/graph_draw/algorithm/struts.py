@@ -13,11 +13,15 @@ subset, both balancing a vertex's struts against its degree:
   enumerating them all. Vertices take turns, each adding one strut to a
   randomly chosen vertex two steps away, until every vertex has reached its
   threshold or run out of candidates.
+
+Both are compiled with Numba when it is installed (``_struts_numba``), with
+identical results; the pure-Python versions below are the reference.
 """
 
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -26,16 +30,35 @@ from .graph_ops import neighbour_of_neighbour_pairs, orient
 SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 
 
+def _kernels() -> Any:
+    """The compiled samplers, or None without Numba."""
+    try:
+        from . import _struts_numba
+    except ImportError:
+        return None
+    return _struts_numba
+
+
 def cap_struts(
-    pairs: np.ndarray, degree: np.ndarray, alpha: float, rng: np.random.Generator, minimum: int = 1
+    pairs: np.ndarray,
+    degree: np.ndarray,
+    alpha: float,
+    rng: np.random.Generator,
+    minimum: int = 1,
+    compiled: bool = True,
 ) -> np.ndarray:
     """Benson's cap sampler: keep about max(minimum, alpha * degree) struts per vertex."""
     if len(pairs) == 0:
         return pairs
     count = np.bincount(pairs.ravel(), minlength=len(degree)).astype(np.int64)
-    limit = np.maximum(minimum, alpha * degree)
+    limit = np.maximum(minimum, alpha * degree).astype(np.float64)
+    order = rng.permutation(len(pairs))
+    kernels = _kernels() if compiled else None
+    if kernels is not None:
+        kept_fast: np.ndarray = pairs[kernels.cap_keep(np.ascontiguousarray(pairs), count, limit, order)]
+        return kept_fast
     keep = np.ones(len(pairs), dtype=bool)
-    for k in rng.permutation(len(pairs)).tolist():
+    for k in order.tolist():
         a, b = int(pairs[k, 0]), int(pairs[k, 1])
         if count[a] > limit[a] and count[b] > limit[b]:
             keep[k] = False
@@ -46,7 +69,13 @@ def cap_struts(
 
 
 def round_robin_struts(
-    n: int, edges: np.ndarray, degree: np.ndarray, alpha: float, rng: np.random.Generator, minimum: int = 1
+    n: int,
+    edges: np.ndarray,
+    degree: np.ndarray,
+    alpha: float,
+    rng: np.random.Generator,
+    minimum: int = 1,
+    compiled: bool = True,
 ) -> np.ndarray:
     """Benson's round-robin builder: struts grown in turns up to a per-vertex threshold.
 
@@ -57,6 +86,9 @@ def round_robin_struts(
     has no candidates left. A candidate is skipped when the strut already
     exists, or when both of its ends are already at their thresholds.
     """
+    kernels = _kernels() if compiled else None
+    if kernels is not None:
+        return _round_robin_compiled(kernels, n, edges, degree, alpha, rng, minimum)
     adj: list[list[int]] = [[] for _ in range(n)]
     for a, b in edges.tolist():
         adj[a].append(b)
@@ -107,6 +139,34 @@ def round_robin_struts(
     if not have:
         return np.zeros((0, 2), dtype=np.int64)
     return orient(np.array(sorted(have), dtype=np.int64))
+
+
+def _round_robin_compiled(
+    kernels: Any,
+    n: int,
+    edges: np.ndarray,
+    degree: np.ndarray,
+    alpha: float,
+    rng: np.random.Generator,
+    minimum: int,
+) -> np.ndarray:
+    """round_robin_struts through the Numba kernel, with the same random draws in the same order."""
+    # Neighbour lists in the order the Python version appends them: edge by edge, a->b then b->a.
+    src = np.asarray(edges, dtype=np.int64).reshape(-1, 2)
+    tails = np.column_stack([src[:, 0], src[:, 1]]).ravel()
+    heads = np.column_stack([src[:, 1], src[:, 0]]).ravel()
+    order = np.argsort(tails, kind="stable")
+    nbrs = heads[order].copy()
+    indptr = np.zeros(n + 1, dtype=np.int64)
+    np.cumsum(np.bincount(tails, minlength=n), out=indptr[1:])
+    for v in range(n):
+        rng.shuffle(nbrs[indptr[v] : indptr[v + 1]])
+    threshold = np.array([max(minimum, math.ceil(alpha * d)) for d in degree.tolist()], dtype=np.int64)
+    active = rng.permutation(n).astype(np.int64)
+    keys = np.sort(kernels.round_robin(indptr, nbrs, threshold, active))
+    if len(keys) == 0:
+        return np.zeros((0, 2), dtype=np.int64)
+    return np.column_stack([keys // n, keys % n]).astype(np.int64)
 
 
 def choose_struts(
