@@ -12,13 +12,13 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 
 | ID | Workstream | Question it answers | First experiment | Effort | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1.1 | Adaptive interlevel scale | Does setting ω per level from the vertex ratio between levels beat one fixed ω? | Compare against the tuned fixed ω on the six real-world graphs | S | Not started |
+| 1.1 | Adaptive interlevel scale | Does setting ω per level from the vertex ratio between levels beat one fixed ω? | Compare against the tuned fixed ω on the six real-world graphs | S | Done |
 | 1.2 | Adaptive iteration count | Can a displacement threshold choose the iterations per level? | Stopping rule on the existing trace data, then live | M | Done |
 | 1.3 | Alternative coarsening | Do other coarsening schemes give better layouts or shallower hierarchies? | Implement one alternative behind a `coarsening` option; compare levels and crossings | L | In progress |
 | 1.4 | Parallel smoothing | Can the smoothing step use many cores? | Red-black or multicolour Gauss-Seidel; compare speed and results | M | Not started |
 | 1.5 | Clustering | Does the algorithm separate clusters in Noack's test graphs? | Reproduce thesis Fig. 6.1, and sweep LFR mixing μ, with and without cap sampling | S | In progress |
 | 2.1 | Coarse-weighted iteration budgets | Should coarse levels get more iterations than the finest? | Schedules such as 80 coarse / 5 finest across all sample graphs | S | Not started |
-| 2.2 | Regime detection | Can diameter / √\|V\| pick the iteration and ω policy for a graph? | Validate the split on more graphs, then a two-policy rule | M | Not started |
+| 2.2 | Regime detection | Can diameter / √\|V\| pick the iteration and ω policy for a graph? | Validate the split on more graphs, then a two-policy rule | M | Done |
 | 2.3 | Solving each level more exactly | Is one Gauss-Seidel sweep per update the right inner solve? | Replace the sweep with a few sweeps or a sparse direct solve; compare | M | Parked |
 | 2.4 | Dropping the centroid repulsion | Does centroid 0 with ω ≈ 1.5 hold beyond meshes, and what replaces it on shallow hierarchies? | Centroid 0 on the six real-world graphs; a fading L\_c only where ω has too few levels to act | S | Done |
 | 2.5 | Wider and smarter parameter search | Where are the true optima for fe\_ocean and bcsstk31? | Extended ranges including centroid 0, scored on crossings, shape quality and stress; then adaptive search | M | Done |
@@ -42,10 +42,9 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 
 **What to do next (after the follow-up experiments).**
 
-1. **2.2 and 1.1:** choose ω per graph. The re-tune (2.5) showed ω is the only parameter that matters, and the best value depends on the graph type: about 1.5 for meshes and for low stress, 1.9–2.8 for fewest crossings on large graphs, and 2–2.5 for trees.
-2. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D.
+1. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D.
 
-Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (strut factor 4, centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (strut factor 4, centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -58,6 +57,8 @@ The thesis suggests a per-level factor from the vertex ratio between adjacent le
 - A matching-based coarsening halves the graph at best, so the vertex ratio lies in (1, 2\]. That is close to the range that worked.
 - Stars and trees coarsen by about one pair per level, so their ratio stays near 1. That would avoid the ω^k blow-up on deep hierarchies that now needs a guard.
 - The intended ratio is ωn = |Vn| / |Vn+1| (fine over coarse, so at least 1). §6.1 prints it inverted as |Vn+1| / |Vn|, which is a typo.
+
+**Result (Nov 27, 2026):** implemented as `interlevel_mode` (`vertices`, `diameter`, and a hybrid, `excess`). The vertex ratio ^ 0.75 nearly matches a per-graph oracle, but only because matching shrinks meshes about 1.8× per level. The diameter ratio is the worst policy tested. `excess` keeps fixed ω and raises it only on levels that shrink by more than half, which happens only where pruning collapsed leaves. Its regret is lower than the oracle's: identical on 16 of 23 graphs, and 2–40× fewer crossings on trees. See [`docs/omega/`](omega/README.md).
 
 ### 1.2 Adaptive iteration count (§6.1)
 
@@ -95,6 +96,8 @@ Diameter / √|V| separated the ten study graphs into two groups:
 - **Tree-like and small-world** (≤ 0.4, or hubs): 1–5 iterations with a large ω were best. add32 rose from 11k to 105k crossings as iterations grew.
 
 The diameter takes a few BFS sweeps to estimate. The open question is whether two policies are enough, given that the spider (ratio 6.6) fits neither group.
+
+**Result (Nov 27, 2026):** at the new defaults, diameter / √n doesn't predict the best ω: the 6-ary tree (0.10) and bcsstk33 (0.27) want ω 3 and 1.5. The signal that does is the shrink ratio of pruned levels, which the `excess` mode (1.1) uses directly. The other preferences (LFR and power-law graphs at ω 2–3) cost only 4% at ω 1.5, too little to justify a classifier.
 
 ### 2.3 Solving each level more exactly
 

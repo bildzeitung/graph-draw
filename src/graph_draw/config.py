@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 COARSENING_SCHEMES = ("walshaw", "pruned")
+INTERLEVEL_MODES = ("fixed", "vertices", "diameter", "excess")
 SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 
 
@@ -18,7 +19,8 @@ class LayoutConfig:
     """Parameters of the elastic multi-scale algorithm (Klein 2009, ch. 3 and 5).
 
     The defaults are the centroid-free setting from docs/followup/ (strut factor 4,
-    centroid 0, omega 1.5, pruned coarsening). ``layout_preset("thesis")`` gives the thesis defaults.
+    centroid 0, omega 1.5, pruned coarsening), with omega raised on pruned levels
+    (interlevel_mode "excess", docs/omega/). ``layout_preset("thesis")`` gives the thesis defaults.
     """
 
     # Number of smoothing (Gauss-Seidel) iterations applied to every level (§3.6).
@@ -33,6 +35,14 @@ class LayoutConfig:
     centroid_factor: float = 0.0
     # Interlevel scale factor omega: strut length on level k is omega**k * L_beta (§3.9).
     interlevel_scale: float = 1.5
+    # How omega is chosen per level. "excess" (default): interlevel_scale, raised by
+    # (ratio / 2) ** interlevel_exponent where a level shrinks more than matching can, i.e.
+    # where pruning collapsed leaves; identical to "fixed" elsewhere (docs/omega/).
+    # "fixed": interlevel_scale everywhere (thesis). "vertices" / "diameter": the ratio of
+    # vertex counts or graph diameters between levels (§6.1, Hu), raised to
+    # interlevel_exponent, ignoring interlevel_scale.
+    interlevel_mode: str = "excess"
+    interlevel_exponent: float = 1.0
     # Stop coarsening once a graph has fewer than this many vertices (§3.7).
     coarsest_size: int = 5
     # "walshaw" (§3.7) or "pruned": collapse leaves into their neighbours before matching.
@@ -72,6 +82,10 @@ class LayoutConfig:
         for name in ("strut_alpha", "tolerance", "elastic_weight", "edge_strut_weight", "strut_weight"):
             if getattr(self, name) < 0:
                 raise ValueError(f"layout.{name} must be >= 0")
+        if self.interlevel_mode not in INTERLEVEL_MODES:
+            raise ValueError(f"layout.interlevel_mode must be one of {', '.join(INTERLEVEL_MODES)}")
+        if self.interlevel_exponent <= 0:
+            raise ValueError("layout.interlevel_exponent must be > 0")
         if self.coarsening not in COARSENING_SCHEMES:
             raise ValueError(f"layout.coarsening must be one of {', '.join(COARSENING_SCHEMES)}")
 
@@ -87,6 +101,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "strut_factor": 2.0,
         "centroid_factor": 2.0,
         "interlevel_scale": 1.0,
+        "interlevel_mode": "fixed",
+        "interlevel_exponent": 1.0,
         "coarsest_size": 5,
         "coarsening": "walshaw",
         "strut_sampling": "all",
@@ -253,6 +269,9 @@ edge_strut_length = 1.0    # L_beta: strut length along each edge (finest level)
 strut_factor = 4.0         # neighbour-of-neighbour strut length, x edge strut length
 centroid_factor = 0.0      # centroid repulsion distance L_c, x edge strut length (0: off)
 interlevel_scale = 1.5     # omega: strut length on level k is omega^k * L_beta
+interlevel_mode = "excess" # raise omega on levels where pruning collapsed leaves; or "fixed" (thesis),
+                           # "vertices" / "diameter": omega per level from the level-to-level ratio
+interlevel_exponent = 1.0  # excess: omega * (ratio/2)^exponent; vertices, diameter: ratio^exponent
 coarsest_size = 5          # stop coarsening below this many vertices
 coarsening = "pruned"      # collapse leaves into their neighbours first; or "walshaw" (thesis)
 strut_sampling = "all"     # or "cap" / "round_robin": keep about strut_alpha x degree struts per vertex

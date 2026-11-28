@@ -346,7 +346,7 @@ def _panel_svg(pos: Any, edges: Any, colours: list[str] | None, size: int, edge_
 
     lo, hi = pos.min(axis=0), pos.max(axis=0)
     scale = (size - 24) / max(float((hi - lo).max()), 1e-12)
-    xy = (pos - lo) * scale + 12
+    xy = (pos - lo) * scale + (size - (hi - lo) * scale) / 2  # centred on both axes
     xy[:, 1] = size - xy[:, 1]
     lines = "".join(
         f'<line x1="{xy[a, 0]:.1f}" y1="{xy[a, 1]:.1f}" x2="{xy[b, 0]:.1f}" y2="{xy[b, 1]:.1f}"/>'

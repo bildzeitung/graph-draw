@@ -6,9 +6,11 @@ import math
 from collections.abc import Callable
 
 import numpy as np
+from scipy.sparse.csgraph import shortest_path
 
 from ..config import LayoutConfig
 from .coarsening import Level, build_hierarchy
+from .graph_ops import adjacency_matrix
 from .interpolation import interpolate
 from .smoothing import smooth
 from .struts import choose_struts
@@ -32,35 +34,90 @@ IterationObserver = Callable[[int, Level, int, np.ndarray], None]
 """Called after every smoothing iteration with (level index k, level, iteration i, positions)."""
 
 
-def strut_lengths(cfg: LayoutConfig, level: int) -> tuple[float, float, float]:
-    """(edge strut, neighbour-of-neighbour strut, L_c) on a level; 0 is the finest.
+def _diameter(level: Level) -> int:
+    """Lower bound on a connected level's diameter from a double BFS sweep (exact on trees)."""
+    if level.n <= 1:
+        return 0
+    a = adjacency_matrix(level.n, level.edges)
+    far = int(np.argmax(shortest_path(a, unweighted=True, directed=False, indices=0)))
+    return int(shortest_path(a, unweighted=True, directed=False, indices=far).max())
 
-    The edge strut length is omega**level * L_beta (§3.9). The other two are
-    multiples of it (§5.1).
+
+def _excess_boost(cfg: LayoutConfig, levels: list[Level]) -> np.ndarray:
+    """max(1, |V_k| / (2 |V_k+1|)) ** exponent per level step: exactly 1.0 where matching alone coarsened."""
+    ratio = np.array([levels[k].n / levels[k + 1].n for k in range(len(levels) - 1)], dtype=np.float64)
+    boost: np.ndarray = np.maximum(ratio / 2.0, 1.0) ** cfg.interlevel_exponent
+    return boost
+
+
+def interlevel_factors(cfg: LayoutConfig, levels: list[Level]) -> np.ndarray:
+    """omega_k for k = 0 .. top-1: the edge strut grows by omega_k from level k to level k + 1.
+
+    "fixed" uses interlevel_scale everywhere (§3.9). "excess" (the default) keeps
+    interlevel_scale but multiplies it by (|V_k| / (2 |V_k+1|)) ** exponent where a
+    level shrinks by more than half. Matching can at most halve a graph, so that
+    happens only where pruning collapsed leaves; elsewhere it equals "fixed"
+    (docs/omega/). "vertices" uses the vertex ratio |V_k| / |V_k+1| (§6.1) and
+    "diameter" the ratio of graph diameters (Hu), each raised to interlevel_exponent.
     """
-    edge = cfg.edge_strut_length * cfg.interlevel_scale**level
-    return edge, cfg.strut_factor * edge, cfg.centroid_factor * edge
+    top = len(levels) - 1
+    if cfg.interlevel_mode == "fixed":
+        return np.full(top, cfg.interlevel_scale)
+    if cfg.interlevel_mode == "excess":
+        excess: np.ndarray = cfg.interlevel_scale * _excess_boost(cfg, levels)
+        return excess
+    if cfg.interlevel_mode == "vertices":
+        ratio = np.array([levels[k].n / levels[k + 1].n for k in range(top)], dtype=np.float64)
+    else:
+        diam = np.array([max(_diameter(lv), 1) for lv in levels], dtype=np.float64)
+        # Coarsening never lengthens a diameter, so the ratio is >= 1 up to the BFS estimate.
+        ratio = np.maximum(diam[:-1] / diam[1:], 1.0)
+    out: np.ndarray = ratio**cfg.interlevel_exponent
+    return out
 
 
-def check_strut_range(cfg: LayoutConfig, top: int) -> None:
-    """Refuse omega values whose strut lengths span more than MAX_STRUT_RANGE.
+def edge_strut_lengths(cfg: LayoutConfig, levels: list[Level]) -> np.ndarray:
+    """The edge strut length on every level, finest first, refusing a range beyond MAX_STRUT_RANGE.
 
-    The edge strut on level k is omega**k * L_beta. Over a deep hierarchy (stars
-    and trees coarsen by as little as one pair per level) that overflows or
-    underflows, and well before then double precision can no longer represent
-    fine-level detail at coarse-level coordinates.
+    The edge strut on level k is L_beta times the product of omega_0 .. omega_k-1.
+    Over a deep hierarchy (stars and trees under Walshaw coarsening shrink by as
+    little as one pair per level) that overflows or underflows, and well before
+    then double precision can no longer represent fine-level detail at
+    coarse-level coordinates.
+
+    In the fixed and excess modes the omega**k part is computed with Python's
+    scalar pow, as in the thesis code, and the excess boost (exactly 1.0 on
+    levels matching alone produced) multiplies it, so on graphs without pruned
+    levels both modes give bit-identical lengths.
     """
-    omega = cfg.interlevel_scale
-    if top == 0 or omega == 1.0:
-        return
-    log_range = top * abs(math.log10(omega))
+    top = len(levels) - 1
+    mode = cfg.interlevel_mode
+    boost = _excess_boost(cfg, levels) if mode == "excess" else np.ones(top)
+    plain = mode == "fixed" or (mode == "excess" and bool((boost == 1.0).all()))
+    factors = interlevel_factors(cfg, levels)
+    log_lengths = np.concatenate([[0.0], np.cumsum(np.log10(factors))])
+    log_range = float(log_lengths.max() - log_lengths.min())
     if log_range > math.log10(MAX_STRUT_RANGE):
-        limit = MAX_STRUT_RANGE ** (1.0 / top)
-        bound = f"<= {limit:.4g}" if omega > 1 else f">= {1 / limit:.4g}"
+        if plain:
+            omega = cfg.interlevel_scale
+            limit = MAX_STRUT_RANGE ** (1.0 / top)
+            bound = f"<= {limit:.4g}" if omega > 1 else f">= {1 / limit:.4g}"
+            advice = f"use interlevel_scale {bound} for this graph"
+            what = f"interlevel_scale {omega:g}"
+        else:
+            advice = 'lower interlevel_scale or interlevel_exponent, or use coarsening = "pruned"'
+            what = f"interlevel_mode {mode!r}"
         raise LayoutError(
-            f"interlevel_scale {omega:g} over this graph's {top + 1} coarsening levels makes strut lengths "
-            f"span a factor of 1e{log_range:.0f}; use interlevel_scale {bound} for this graph"
+            f"{what} over this graph's {top + 1} coarsening levels makes strut lengths "
+            f"span a factor of 1e{log_range:.0f}; {advice}"
         )
+    if mode in ("fixed", "excess"):
+        # Python's scalar pow, not NumPy's vectorised one, which can differ in the last bit.
+        fixed = np.array([cfg.edge_strut_length * cfg.interlevel_scale**k for k in range(top + 1)])
+        lengths: np.ndarray = fixed * np.concatenate([[1.0], np.cumprod(boost)])
+        return lengths
+    out: np.ndarray = cfg.edge_strut_length * np.concatenate([[1.0], np.cumprod(factors)])
+    return out
 
 
 def layout_connected(
@@ -94,7 +151,7 @@ def layout_connected(
         return np.zeros((n, dimensions))
 
     levels = build_hierarchy(n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned")
-    check_strut_range(cfg, len(levels) - 1)
+    edge_lengths = edge_strut_lengths(cfg, levels)
     if progress:
         progress("levels: " + " -> ".join(str(lv.n) for lv in levels))
     total = sum(lv.n for lv in levels)
@@ -106,7 +163,8 @@ def layout_connected(
     pos = np.zeros((0, dimensions))
     for k in range(top, -1, -1):
         level = levels[k]
-        edge_len, nn_len, c_len = strut_lengths(cfg, k)
+        edge_len = float(edge_lengths[k])
+        nn_len, c_len = cfg.strut_factor * edge_len, cfg.centroid_factor * edge_len
         if k == top:  # random initial placement of the coarsest graph
             spread = edge_len * max(1.0, float(np.sqrt(level.n)))
             pos = rng.uniform(-spread, spread, size=(level.n, dimensions))
