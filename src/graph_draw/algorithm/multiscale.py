@@ -88,7 +88,7 @@ def layout_connected(
     if n <= 1:
         return np.zeros((n, 2))
 
-    levels = build_hierarchy(n, edges, cfg.coarsest_size, rng)
+    levels = build_hierarchy(n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned")
     check_strut_range(cfg, len(levels) - 1)
     if progress:
         progress("levels: " + " -> ".join(str(lv.n) for lv in levels))

@@ -64,6 +64,7 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `centroid_factor` | Centroid repulsion distance L_c × L_β, §3.2 | 2.0 |
 | `interlevel_scale` | ω. The strut length on level k is ω^k·L_β, §3.9 | 1.0 |
 | `coarsest_size` | Coarsening stops below this many vertices, §3.7 | 5 |
+| `coarsening` | `"walshaw"` (§3.7), or `"pruned"`: collapse leaves into their neighbours before matching. Better and faster on trees and leaf-heavy graphs; see [`docs/coarsening/`](docs/coarsening/README.md) | `"walshaw"` |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random |
 
 The thesis gives two good tuning scenarios (§3.9, ch. 5):

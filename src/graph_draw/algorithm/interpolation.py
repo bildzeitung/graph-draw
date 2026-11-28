@@ -33,13 +33,55 @@ def interpolate(
     pos: np.ndarray = coarse_pos[coarse_of].copy()
 
     counts = np.bincount(coarse_of, minlength=len(coarse_pos))
-    paired = counts[coarse_of] == 2
+    is_leaf = fine.hub_of >= 0 if fine.hub_of is not None else np.zeros(fine.n, dtype=bool)
+    group_has_leaf = np.bincount(coarse_of[is_leaf], minlength=len(coarse_pos)) > 0
+    paired = (counts[coarse_of] == 2) & ~group_has_leaf[coarse_of]
     if paired.any():
         a = adjacency_matrix(fine.n, fine.edges)
         deg = np.asarray(a.sum(axis=1)).ravel()
         avg = (a @ pos) / np.maximum(deg, 1.0)[:, None]
         pos[paired] = avg[paired]
+    if is_leaf.any():
+        assert fine.hub_of is not None
+        pos = place_leaves(pos, fine.hub_of, fine.edges, edge_strut, rng)
     return separate_coincident(pos, edge_strut, rng)
+
+
+def place_leaves(
+    pos: np.ndarray, hub_of: np.ndarray, edges: np.ndarray, radius: float, rng: np.random.Generator
+) -> np.ndarray:
+    """Fan each hub's collapsed leaves out into the widest gap between its other neighbours.
+
+    Used with pruned coarsening, where a hub and all its leaves share one coarse
+    vertex. The hub keeps the coarse position; its leaves go on a circle of
+    ``radius`` around it, evenly spaced inside the largest angular gap between
+    the hub's non-leaf neighbours, so they point away from the rest of the
+    graph. A hub whose neighbours are all leaves (a star) spreads them round the
+    whole circle, with a random rotation.
+    """
+    pos = pos.copy()
+    leaves_by_hub: dict[int, list[int]] = {}
+    for leaf in np.flatnonzero(hub_of >= 0).tolist():
+        leaves_by_hub.setdefault(int(hub_of[leaf]), []).append(leaf)
+    others: dict[int, list[int]] = {h: [] for h in leaves_by_hub}
+    for a, b in edges.tolist():
+        if a in others and hub_of[b] < 0:
+            others[a].append(b)
+        if b in others and hub_of[a] < 0:
+            others[b].append(a)
+    for hub, leaves in leaves_by_hub.items():
+        k = len(leaves)
+        nbrs = others[hub]
+        if nbrs:
+            d = pos[nbrs] - pos[hub]
+            theta = np.sort(np.arctan2(d[:, 1], d[:, 0]))
+            gaps = np.diff(np.r_[theta, theta[0] + 2.0 * np.pi])
+            g = int(np.argmax(gaps))
+            angles = theta[g] + gaps[g] * (np.arange(1, k + 1) / (k + 1))
+        else:
+            angles = rng.uniform(0.0, 2.0 * np.pi) + 2.0 * np.pi * np.arange(k) / k
+        pos[leaves] = pos[hub] + radius * np.column_stack([np.cos(angles), np.sin(angles)])
+    return pos
 
 
 def separate_coincident(pos: np.ndarray, edge_strut: float, rng: np.random.Generator) -> np.ndarray:

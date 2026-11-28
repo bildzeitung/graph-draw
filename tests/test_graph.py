@@ -78,3 +78,14 @@ def test_interlevel_scale_too_extreme_for_deep_hierarchy(omega, bound):
     # A star coarsens by one pair per level, so it has about as many levels as vertices.
     with pytest.raises(LayoutError, match=f"interlevel_scale {bound}"):
         layout_graph(nx.star_graph(300), LayoutConfig(interlevel_scale=omega, iterations=0, seed=1))
+
+
+def test_pruned_coarsening_allows_strong_omega_on_stars():
+    # Walshaw needs ~one level per leaf here, so omega 2 is refused; pruning needs two levels.
+    from graph_draw import LayoutError
+
+    star = nx.star_graph(150)
+    with pytest.raises(LayoutError):
+        layout_graph(star, LayoutConfig(seed=1, interlevel_scale=2.0, iterations=0))
+    d = layout_graph(star, LayoutConfig(seed=1, interlevel_scale=2.0, coarsening="pruned"))
+    assert np.isfinite(d.positions).all()

@@ -21,7 +21,7 @@ import math
 import os
 import statistics
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, fields, replace
@@ -49,7 +49,7 @@ SWEEPABLE: dict[str, type] = {
     f.name: type(getattr(LayoutConfig(), f.name)) for f in fields(LayoutConfig) if f.name != "seed"
 }
 
-Params = tuple[tuple[str, float | int], ...]
+Params = tuple[tuple[str, float | int | str], ...]
 
 
 @dataclass(frozen=True)
@@ -75,7 +75,9 @@ class Summary:
 # --------------------------------------------------------------------------- parsing
 
 
-def _parse_number(text: str, kind: type) -> float | int:
+def _parse_number(text: str, kind: type) -> float | int | str:
+    if kind is str:
+        return text
     value = float(text)
     if kind is int:
         if not value.is_integer():
@@ -84,7 +86,7 @@ def _parse_number(text: str, kind: type) -> float | int:
     return value
 
 
-def parse_param(spec: str) -> tuple[str, list[float | int]]:
+def parse_param(spec: str) -> tuple[str, list[float | int | str]]:
     """Parse ``name=v1,v2,...`` or ``name=start:stop:step`` (inclusive)."""
     name, sep, values = spec.partition("=")
     name = name.strip()
@@ -93,7 +95,7 @@ def parse_param(spec: str) -> tuple[str, list[float | int]]:
     if name not in SWEEPABLE:
         raise ValueError(f"cannot sweep {name!r}; choose from {', '.join(SWEEPABLE)}")
     kind = SWEEPABLE[name]
-    if ":" in values:
+    if ":" in values and kind is not str:
         parts = values.split(":")
         if len(parts) != 3:
             raise ValueError(f"range must be start:stop:step, got {values!r}")
@@ -158,7 +160,7 @@ def _run_one(params: Params, seed: int) -> Run:
 def run_grid(
     graph_path: Path,
     base: LayoutConfig,
-    grid: dict[str, list[float | int]],
+    grid: Mapping[str, Sequence[float | int | str]],
     seeds: Sequence[int],
     metric: str,
     options: dict[str, Any] | None = None,
@@ -229,7 +231,9 @@ def _fmt(v: float) -> str:
     return f"{v:.3g}"
 
 
-def _fmt_param(v: float | int) -> str:
+def _fmt_param(v: float | int | str) -> str:
+    if isinstance(v, str):
+        return v
     return str(int(v)) if float(v).is_integer() else f"{v:g}"
 
 
@@ -384,7 +388,7 @@ def render_heatmap(
 def _sweep(
     input: Path,
     cfg: Config,
-    grid: dict[str, list[float | int]],
+    grid: Mapping[str, Sequence[float | int | str]],
     seeds: list[int],
     metric_name: str,
     lower_is_better: bool,

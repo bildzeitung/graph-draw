@@ -9,6 +9,8 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+COARSENING_SCHEMES = ("walshaw", "pruned")
+
 
 @dataclass
 class LayoutConfig:
@@ -27,6 +29,8 @@ class LayoutConfig:
     interlevel_scale: float = 1.0
     # Stop coarsening once a graph has fewer than this many vertices (§3.7).
     coarsest_size: int = 5
+    # "walshaw" (§3.7) or "pruned": collapse leaves into their neighbours before matching.
+    coarsening: str = "walshaw"
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -43,6 +47,8 @@ class LayoutConfig:
             raise ValueError("layout.coarsest_size must be >= 2")
         if self.seed is not None and self.seed < 0:
             raise ValueError("layout.seed must be >= 0")
+        if self.coarsening not in COARSENING_SCHEMES:
+            raise ValueError(f"layout.coarsening must be one of {', '.join(COARSENING_SCHEMES)}")
 
 
 @dataclass
@@ -176,6 +182,7 @@ strut_factor = 2.0         # neighbour-of-neighbour strut length, x edge strut l
 centroid_factor = 2.0      # centroid repulsion distance L_c, x edge strut length
 interlevel_scale = 1.0     # omega: strut length on level k is omega^k * L_beta
 coarsest_size = 5          # stop coarsening below this many vertices
+coarsening = "walshaw"     # or "pruned": collapse leaves into their neighbours first
 # seed = 42                # set for reproducible layouts
 
 [render]

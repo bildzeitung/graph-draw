@@ -62,3 +62,66 @@ def test_interpolation_separates_coincident_vertices_from_different_pairs():
     d = np.linalg.norm(pos[:, None] - pos[None, :], axis=2) + np.eye(6)
     assert d.min() > 0.01
     assert d.min() < 1.0  # perturbation stays under one strut length
+
+
+# --------------------------------------------------------------------------- pruned coarsening
+
+
+def _groups(level):
+    groups = {}
+    for v, c in enumerate(level.coarse_of.tolist()):
+        groups.setdefault(c, []).append(v)
+    return list(groups.values())
+
+
+def test_pruned_coarsening_peels_trees_and_stars():
+    tree = nx.balanced_tree(6, 4)  # 1,555 vertices
+    walshaw = build_hierarchy(tree.number_of_nodes(), _edges(tree), 5, np.random.default_rng(0))
+    pruned = build_hierarchy(tree.number_of_nodes(), _edges(tree), 5, np.random.default_rng(0), prune=True)
+    assert len(walshaw) > 50
+    assert len(pruned) <= 6
+    star = nx.star_graph(200)
+    assert len(build_hierarchy(201, _edges(star), 5, np.random.default_rng(0), prune=True)) == 2
+
+
+def test_pruned_groups_are_single_pair_or_hub_with_leaves():
+    g = nx.convert_node_labels_to_integers(nx.barabasi_albert_graph(300, 1, seed=2))
+    levels = build_hierarchy(300, _edges(g), 5, np.random.default_rng(3), prune=True)
+    for fine, coarse in pairwise(levels):
+        h = nx.Graph(fine.edges.tolist())
+        h.add_nodes_from(range(fine.n))
+        for group in _groups(fine):
+            hub_of = fine.hub_of if fine.hub_of is not None else np.full(fine.n, -1)
+            leaves = [v for v in group if hub_of[v] >= 0]
+            if leaves:
+                hubs = {int(hub_of[v]) for v in leaves}
+                assert len(hubs) == 1 and set(group) == hubs | set(leaves)
+                assert all(h.degree(v) == 1 for v in leaves)
+            else:
+                assert len(group) <= 2
+                if len(group) == 2:
+                    assert h.has_edge(*group)
+        assert coarse.weights.sum() == fine.weights.sum()
+        c = nx.Graph(coarse.edges.tolist())
+        c.add_nodes_from(range(coarse.n))
+        assert nx.is_connected(c)
+
+
+def test_without_prune_hub_of_is_unset():
+    g = nx.convert_node_labels_to_integers(nx.balanced_tree(2, 5))
+    levels = build_hierarchy(g.number_of_nodes(), _edges(g), 5, np.random.default_rng(0))
+    assert all(lv.hub_of is None for lv in levels)
+
+
+def test_leaves_fan_into_the_widest_gap():
+    from graph_draw.algorithm.interpolation import place_leaves
+
+    # Hub 0 at the origin with non-leaf neighbours to the east (1) and north (2); leaves 3 and 4.
+    pos = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 0.0], [0.0, 0.0]])
+    edges = np.array([[0, 1], [0, 2], [0, 3], [0, 4]])
+    hub_of = np.array([-1, -1, -1, 0, 0])
+    out = place_leaves(pos, hub_of, edges, 2.0, np.random.default_rng(0))
+    assert np.allclose(np.linalg.norm(out[3:] - out[0], axis=1), 2.0)
+    # The widest gap runs from north round through west and south to east: leaves land west/south-west.
+    assert (out[3:, 0] < 0).any() and (out[3:, 1] < 0).any()
+    assert np.allclose(out[:3], pos[:3])

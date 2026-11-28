@@ -19,6 +19,7 @@ def test_parse_param_list_and_range():
     assert parse_param("strut_factor=1,2,4") == ("strut_factor", [1.0, 2.0, 4.0])
     assert parse_param("interlevel_scale=1.0:1.4:0.1") == ("interlevel_scale", [1.0, 1.1, 1.2, 1.3, 1.4])
     assert parse_param("iterations=5,10") == ("iterations", [5, 10])
+    assert parse_param("coarsening=walshaw,pruned") == ("coarsening", ["walshaw", "pruned"])
 
 
 @pytest.mark.parametrize(

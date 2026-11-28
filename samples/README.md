@@ -25,6 +25,7 @@ Generation is seeded, so the files are reproducible. Every graph is simple, undi
 | `spider_a`, `spider_b` | Table 4.1: Hachul–Jünger spider graphs | 1 000, 10 000 | 2 250, 22 500 |
 | `sierpinski_3282` | Ch. 5: the "depth 8" Sierpinski graph | 3 282 | 6 561 |
 | `powerlaw_1000` | Ch. 5: Barabási–Albert power-law graph | 1 000 | 1 996 |
+| `star_100`, `ba_tree_1000`, `random_tree_1000`, `binary_tree_1023`, `caterpillar_500`, `grid30_pendants` | Leaf-heavy graphs for comparing coarsening schemes ([`docs/coarsening/`](../docs/coarsening/README.md)) | 100–1 178 | 99–2 018 |
 
 The `--large` option adds `hexagon_60000` (Fig. 4.3), `grid_250x250` (Ch. 5), `rnd_grid_320`, `sierpinski_10`, `tree_06_06` and `spider_c` (Table 4.1).
 

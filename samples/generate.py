@@ -150,6 +150,28 @@ def spider(n: int) -> nx.Graph:
     return g
 
 
+def caterpillar(spine: int, legs: int) -> nx.Graph:
+    """A path of ``spine`` vertices with ``legs`` leaves attached to each."""
+    g = nx.path_graph(spine)
+    nxt = spine
+    for v in range(spine):
+        for _ in range(legs):
+            g.add_edge(v, nxt)
+            nxt += 1
+    return g
+
+
+def grid_with_pendants(n: int, fraction: float, rng: random.Random) -> nx.Graph:
+    """n x n grid where each vertex gets a pendant leaf with probability ``fraction``."""
+    g = nx.convert_node_labels_to_integers(nx.grid_2d_graph(n, n))
+    nxt = g.number_of_nodes()
+    for v in list(g.nodes):
+        if rng.random() < fraction:
+            g.add_edge(v, nxt)
+            nxt += 1
+    return g
+
+
 def power_law(n: int, m: int, seed: int) -> nx.Graph:
     """Barabasi-Albert random power-law graph (Chapter 5)."""
     return nx.barabasi_albert_graph(n, m, seed=seed)
@@ -278,6 +300,17 @@ def jobs(rng: random.Random, large: bool) -> list[Job]:
         ("Ch. 4, Table 4.1", "spider_b", lambda: spider(10000), False),
         ("Ch. 5", "sierpinski_3282", lambda: sierpinski(7), False),
         ("Ch. 5", "powerlaw_1000", lambda: power_law(1000, 2, SEED), False),
+    ]
+    # Leaf-heavy graphs for comparing coarsening schemes (research program 1.3 / 3.1).
+    # They use their own RNG so the graphs above stay byte-identical.
+    leafy = random.Random(7)
+    out += [
+        ("Coarsening", "star_100", lambda: nx.star_graph(99), False),
+        ("Coarsening", "ba_tree_1000", lambda: nx.barabasi_albert_graph(1000, 1, seed=3), False),
+        ("Coarsening", "random_tree_1000", lambda: nx.random_labeled_tree(1000, seed=5), False),
+        ("Coarsening", "binary_tree_1023", lambda: nx.balanced_tree(2, 9), False),
+        ("Coarsening", "caterpillar_500", lambda: caterpillar(100, 4), False),
+        ("Coarsening", "grid30_pendants", lambda: grid_with_pendants(30, 0.3, leafy), False),
     ]
     if large:
         out += [

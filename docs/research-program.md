@@ -56,7 +56,7 @@ The thesis suggests stopping when the normalised sum of vertex displacements fal
 
 ### 1.3 Alternative coarsening (§6.2)
 
-Candidates named in the thesis: Hadany and Harel's cost function, Harel and Koren's k-centre approximation, the maximal independent sets of Gajer et al. (GRIP), Hachul and Jünger's linear-time solar-system partitioning (FM³), Hu's heuristic choice between two schemes, and property-driven schemes in the style of TopoLayout. The 6-ary tree with 1,555 vertices needs 60 levels under the current matching, so trees and hubs are the obvious first test cases.
+Candidates named in the thesis: Hadany and Harel's cost function, Harel and Koren's k-centre approximation, the maximal independent sets of Gajer et al. (GRIP), Hachul and Jünger's linear-time solar-system partitioning (FM³), Hu's heuristic choice between two schemes, and property-driven schemes in the style of TopoLayout. The 6-ary tree with 1,555 vertices needs 60 levels under the current matching, so trees and hubs are the obvious first test cases. Pruned Walshaw coarsening ([3.1](#31-pruned-walshaw-coarsening)) is a cheap first candidate.
 
 ### 1.4 Parallel smoothing (§6.3)
 
@@ -119,6 +119,10 @@ Most comparisons used 3–5 seeds, so differences under about 10–20% are noise
 The algorithm performs particularly poorly on graphs with many leaf nodes.
 
 Perhaps a cheap way to address this is to collapse leaf nodes as in a consolidation pass before the coarsening.
+
+This is one of the alternative coarsening schemes under [1.3](#13-alternative-coarsening-62).
+
+**Result (Nov 27, 2026):** implemented as `coarsening = "pruned"`. Trees coarsen in 5 levels instead of 60–91. Crossings fall 5.3× on the power-law tree and 1.5–2× on other trees, with runs up to 8× faster (40× on a star). Graphs without leaves are unchanged. See [`docs/coarsening/`](coarsening/README.md).
 
 ## Pillar 4: the state of the art since 2009
 
