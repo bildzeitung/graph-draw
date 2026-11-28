@@ -27,22 +27,23 @@ from .registry import Drawing, MetricResult, register_metric
 SHAPE_GRAPHS = ("gabriel", "rng", "emst", "knn")
 
 
-def _neighbour_sets(n: int, edges: np.ndarray) -> list[set[int]]:
-    out: list[set[int]] = [set() for _ in range(n)]
-    for a, b in np.asarray(edges, dtype=np.int64).reshape(-1, 2).tolist():
-        out[a].add(b)
-        out[b].add(a)
-    return out
+def _adjacency(n: int, edges: np.ndarray) -> sp.csr_matrix:
+    e = np.asarray(edges, dtype=np.int64).reshape(-1, 2)
+    rows, cols = np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]])
+    a = sp.csr_matrix((np.ones(len(rows)), (rows, cols)), shape=(n, n))
+    a.data[:] = 1.0  # a repeated edge counts once
+    return a
 
 
 def mean_jaccard(n: int, edges_a: np.ndarray, edges_b: np.ndarray) -> float:
     """Mean over vertices of |N_a(v) & N_b(v)| / |N_a(v) | N_b(v)| (vertices with no neighbours score 1)."""
-    na, nb = _neighbour_sets(n, edges_a), _neighbour_sets(n, edges_b)
-    total = 0.0
-    for x, y in zip(na, nb, strict=True):
-        union = len(x | y)
-        total += len(x & y) / union if union else 1.0
-    return total / max(n, 1)
+    if n == 0:
+        return 0.0
+    a, b = _adjacency(n, edges_a), _adjacency(n, edges_b)
+    inter = np.asarray(a.multiply(b).sum(axis=1)).ravel()
+    union = np.asarray(a.sum(axis=1)).ravel() + np.asarray(b.sum(axis=1)).ravel() - inter
+    score = np.divide(inter, union, out=np.ones(n), where=union > 0)
+    return float(score.mean())
 
 
 def _delaunay_edges(pos: np.ndarray) -> np.ndarray:
@@ -70,34 +71,37 @@ def shape_graph(pos: np.ndarray, kind: str, degree: np.ndarray | None = None) ->
         k_max = int(min(n - 1, max(1, degree.max())))
         _, idx = KDTree(pos).query(pos, k=k_max + 1)
         idx = np.asarray(idx).reshape(n, -1)
-        rows = [(v, int(w)) for v in range(n) for w in idx[v, 1 : int(degree[v]) + 1] if w != v]
-        e = np.sort(np.array(rows, dtype=np.int64).reshape(-1, 2), axis=1)
+        rank = np.arange(idx.shape[1])
+        take = (rank[None, :] >= 1) & (rank[None, :] <= degree[:, None]) & (idx != np.arange(n)[:, None])
+        e = np.sort(np.column_stack([np.repeat(np.arange(n), idx.shape[1])[take.ravel()], idx[take]]), axis=1)
         return np.unique(e, axis=0) if len(e) else e
     d = _delaunay_edges(pos)
     if kind == "emst":
         w = np.linalg.norm(pos[d[:, 0]] - pos[d[:, 1]], axis=1) + 1e-300
         t = minimum_spanning_tree(sp.coo_matrix((w, (d[:, 0], d[:, 1])), shape=(n, n))).tocoo()
         return np.sort(np.column_stack([t.row, t.col]), axis=1).astype(np.int64)
+    if kind not in ("gabriel", "rng"):
+        raise ValueError(f"unknown shape graph {kind!r}; choose from {', '.join(SHAPE_GRAPHS)}")
     tree = KDTree(pos)
+    # Gabriel: no other point strictly inside the ball with diameter pq. The
+    # nearest point to the centre other than p and q is among its 3 nearest.
     p, q = pos[d[:, 0]], pos[d[:, 1]]
     length = np.linalg.norm(p - q, axis=1)
-    keep = np.ones(len(d), dtype=bool)
-    if kind == "gabriel":
-        # Gabriel: no other point strictly inside the ball with diameter pq.
-        centres, radii = 0.5 * (p + q), 0.5 * length
-        for k, found in enumerate(tree.query_ball_point(centres, radii * (1 - 1e-12))):
+    near_d, near_i = tree.query(0.5 * (p + q), k=min(3, n))
+    near_d, near_i = np.asarray(near_d).reshape(len(d), -1), np.asarray(near_i).reshape(len(d), -1)
+    other = (near_i != d[:, :1]) & (near_i != d[:, 1:])
+    first = np.where(other.any(axis=1), other.argmax(axis=1), 0)
+    other_d = np.where(other.any(axis=1), near_d[np.arange(len(d)), first], np.inf)
+    keep = other_d > 0.5 * length * (1 - 1e-12)
+    if kind == "rng":
+        # RNG: no point r with max(|pr|, |qr|) < |pq|. A point inside pq's Gabriel
+        # ball is such a point, so RNG edges are Gabriel edges; test only those.
+        for k in np.flatnonzero(keep):
             a, b = d[k]
-            if any(v != a and v != b for v in found):
-                keep[k] = False
-    elif kind == "rng":
-        # RNG: no point r with max(|pr|, |qr|) < |pq|; candidates lie within |pq| of p.
-        for k, found in enumerate(tree.query_ball_point(p, length * (1 - 1e-12))):
-            a, b = d[k]
+            found = tree.query_ball_point(p[k], length[k] * (1 - 1e-12))
             cand = [v for v in found if v != a and v != b]
             if cand and (np.linalg.norm(pos[cand] - q[k], axis=1) < length[k] * (1 - 1e-12)).any():
                 keep[k] = False
-    else:
-        raise ValueError(f"unknown shape graph {kind!r}; choose from {', '.join(SHAPE_GRAPHS)}")
     out: np.ndarray = d[keep]
     return out
 

@@ -96,13 +96,22 @@ def smooth(
 
     pos = pos.copy()
     for it in range(iterations):
-        b = np.zeros_like(pos)
+        # Sum each vertex's strut end points. One bincount per coordinate over all
+        # end points, in the order np.add.at would visit them, so the floating-point
+        # sums are identical to adding them one at a time, but much faster.
+        index: list[np.ndarray] = []
+        value: list[np.ndarray] = []
         for pairs, length, weight in ((edges, edge_strut, beta), (nn_pairs, nn_strut, gamma)):
             if len(pairs) == 0 or weight == 0.0:
                 continue
             u_ij, u_ji = strut_endpoints(pos, pairs, length, rng)
-            np.add.at(b, pairs[:, 0], weight * u_ij)
-            np.add.at(b, pairs[:, 1], weight * u_ji)
+            index += [pairs[:, 0], pairs[:, 1]]
+            value += [weight * u_ij, weight * u_ji]
+        b = np.zeros_like(pos)
+        if index:
+            idx, val = np.concatenate(index), np.concatenate(value)
+            for k in range(pos.shape[1]):
+                b[:, k] = np.bincount(idx, weights=val[:, k], minlength=n)
         b += centroid_vertices(pos, centroid_len, rng, scale=edge_strut)
         new = spsolve_triangular(lower, b + upper @ pos, lower=True)
         moved = float(np.linalg.norm(new - pos, axis=1).mean()) / edge_strut

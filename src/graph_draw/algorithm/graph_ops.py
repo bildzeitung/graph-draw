@@ -62,8 +62,11 @@ def unit_vectors(diff: np.ndarray, rng: np.random.Generator, tol: float) -> np.n
     """
     dim = diff.shape[1]
     dist = np.hypot(diff[:, 0], diff[:, 1]) if dim == 2 else np.linalg.norm(diff, axis=1)
-    unit = np.empty_like(diff)
     ok = dist > tol
+    if ok.all():  # the common case: skip the masked copies
+        out: np.ndarray = diff / dist[:, None]
+        return out
+    unit = np.empty_like(diff)
     unit[ok] = diff[ok] / dist[ok, None]
     if not ok.all():
         unit[~ok] = random_unit_vectors(rng, int((~ok).sum()), dim)
