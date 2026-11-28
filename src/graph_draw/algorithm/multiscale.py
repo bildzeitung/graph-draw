@@ -12,6 +12,8 @@ from ..config import LayoutConfig
 from .coarsening import Level, build_hierarchy
 from .graph_ops import adjacency_matrix
 from .interpolation import interpolate
+from .leafdiscs import disc_radii, leaf_hubs, place_on_rings, room
+from .leafdiscs import edge_lengths as disc_edge_lengths
 from .longrange import LongRange
 from .smoothing import smooth
 from .struts import choose_struts
@@ -131,6 +133,51 @@ def principal_projection(pos: np.ndarray, dims: int) -> np.ndarray:
     return projected
 
 
+def _smooth_level(
+    cfg: LayoutConfig,
+    pos: np.ndarray,
+    n: int,
+    edges: np.ndarray,
+    iterations: int,
+    edge_len: float,
+    nn_len: float,
+    c_len: float,
+    rng: np.random.Generator,
+    watch: Callable[[int, np.ndarray], None] | None,
+    extra: np.ndarray | None = None,
+    edge_lengths: np.ndarray | None = None,
+) -> np.ndarray:
+    """Choose the struts of one level and smooth it."""
+    struts = choose_struts(n, edges, cfg.strut_sampling, cfg.strut_alpha, rng)
+    far = None
+    if cfg.long_range_samples > 0 and n > 3:
+        far = LongRange(
+            n,
+            edges,
+            cfg.long_range_samples,
+            cfg.long_range_weight,
+            cfg.long_range_mode,
+            cfg.long_range_pivots,
+            rng,
+        )
+    return smooth(
+        pos,
+        edges,
+        iterations,
+        edge_len,
+        nn_len,
+        c_len,
+        rng,
+        on_iteration=watch,
+        nn_pairs=struts,
+        tolerance=cfg.tolerance,
+        weights=(cfg.elastic_weight, cfg.edge_strut_weight, cfg.strut_weight),
+        long_range=far,
+        extra=extra,
+        edge_lengths=edge_lengths,
+    )
+
+
 def layout_connected(
     n: int,
     edges: np.ndarray,
@@ -192,32 +239,28 @@ def layout_connected(
                 pos = principal_projection(pos, dims_k)
         iterations = schedule(k, top, level) if schedule else cfg.iterations
         watch = (lambda i, p, k=k, level=level: observer(k, level, i, p)) if observer else None
-        struts = choose_struts(level.n, level.edges, cfg.strut_sampling, cfg.strut_alpha, rng)
-        far = None
-        if cfg.long_range_samples > 0 and level.n > 3:
-            far = LongRange(
-                level.n,
-                level.edges,
-                cfg.long_range_samples,
-                cfg.long_range_weight,
-                cfg.long_range_mode,
-                cfg.long_range_pivots,
-                rng,
+        hub_of = leaf_hubs(level.n, level.edges) if cfg.leaf_discs else None
+        if hub_of is not None and (hub_of >= 0).any():
+            # Leaf discs: smooth the vertices that are not leaves, then put the leaves on rings.
+            rho = disc_radii(level.n, level.edges, hub_of, edge_len, cfg.leaf_spacing, dims_k)
+            core = np.flatnonzero(hub_of < 0)
+            index = np.full(level.n, -1, dtype=np.int64)
+            index[core] = np.arange(len(core))
+            core_edges = index[level.edges]
+            core_edges = core_edges[(core_edges >= 0).all(axis=1)]
+            extra = (rho - edge_len)[core]
+            core_pos = _smooth_level(
+                cfg, pos[core], len(core), core_edges, iterations, edge_len, nn_len, c_len, rng, watch,
+                extra=extra, edge_lengths=disc_edge_lengths(len(core), core_edges, extra, edge_len),
+            )  # fmt: skip
+            pos = pos.copy()
+            pos[core] = core_pos
+            pos = place_on_rings(pos, hub_of, level.edges, room(pos, core, rho), rng)
+            pos -= pos.mean(axis=0)
+        else:
+            pos = _smooth_level(
+                cfg, pos, level.n, level.edges, iterations, edge_len, nn_len, c_len, rng, watch
             )
-        pos = smooth(
-            pos,
-            level.edges,
-            iterations,
-            edge_len,
-            nn_len,
-            c_len,
-            rng,
-            on_iteration=watch,
-            nn_pairs=struts,
-            tolerance=cfg.tolerance,
-            weights=(cfg.elastic_weight, cfg.edge_strut_weight, cfg.strut_weight),
-            long_range=far,
-        )
         done += level.n
         if on_work:
             on_work(done, total)

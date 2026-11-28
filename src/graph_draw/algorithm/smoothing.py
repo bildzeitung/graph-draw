@@ -16,17 +16,29 @@ if TYPE_CHECKING:
 
 
 def strut_endpoints(
-    pos: np.ndarray, pairs: np.ndarray, length: float, rng: np.random.Generator
+    pos: np.ndarray,
+    pairs: np.ndarray,
+    length: float,
+    rng: np.random.Generator,
+    extra: np.ndarray | None = None,
+    lengths: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Strut end points u_ij (on v_i's side) and u_ji (on v_j's side), eqs. (3.4), (3.5).
 
     If a pair of vertices coincide the strut direction is undefined, so a random
-    one is used.
+    one is used. ``extra`` (per vertex) lengthens each strut by extra_i + extra_j;
+    ``lengths`` (per pair) replaces ``length`` altogether.
     """
     pi = pos[pairs[:, 0]]
     pj = pos[pairs[:, 1]]
     mid = 0.5 * (pi + pj)
-    half = 0.5 * length * unit_vectors(pi - pj, rng, COINCIDENT * length)
+    unit = unit_vectors(pi - pj, rng, COINCIDENT * length)
+    if lengths is not None:
+        half = 0.5 * lengths[:, None] * unit
+    elif extra is None:
+        half = 0.5 * length * unit
+    else:
+        half = (0.5 * (length + extra[pairs[:, 0]] + extra[pairs[:, 1]]))[:, None] * unit
     return mid + half, mid - half
 
 
@@ -56,6 +68,8 @@ def smooth(
     tolerance: float = 0.0,
     weights: tuple[float, float, float] = (1.0, 1.0, 1.0),
     long_range: LongRange | None = None,
+    extra: np.ndarray | None = None,
+    edge_lengths: np.ndarray | None = None,
 ) -> np.ndarray:
     """Run up to ``iterations`` smoothing iterations on a layout and return the new positions.
 
@@ -79,6 +93,10 @@ def smooth(
 
     ``long_range`` adds sampled long-range struts (4.5): each iteration they join
     the strut end points on the right-hand side and their weight joins deg_H.
+
+    ``extra`` (per vertex) lengthens every neighbour-of-neighbour strut by
+    extra_i + extra_j, and ``edge_lengths`` (per edge) sets each edge strut's
+    length: the discs of leaf discs.
 
     ``on_iteration(i, pos)`` is called after each iteration (i = 1..iterations)
     with the current positions, for convergence studies. It must not modify pos.
@@ -112,10 +130,13 @@ def smooth(
         # sums are identical to adding them one at a time, but much faster.
         index: list[np.ndarray] = []
         value: list[np.ndarray] = []
-        for pairs, length, weight in ((edges, edge_strut, beta), (nn_pairs, nn_strut, gamma)):
+        for pairs, length, weight, own in (
+            (edges, edge_strut, beta, edge_lengths),
+            (nn_pairs, nn_strut, gamma, None),
+        ):
             if len(pairs) == 0 or weight == 0.0:
                 continue
-            u_ij, u_ji = strut_endpoints(pos, pairs, length, rng)
+            u_ij, u_ji = strut_endpoints(pos, pairs, length, rng, extra if own is None else None, own)
             index += [pairs[:, 0], pairs[:, 1]]
             value += [weight * u_ij, weight * u_ji]
         b = np.zeros_like(pos)
@@ -126,7 +147,7 @@ def smooth(
         b += centroid_vertices(pos, centroid_len, rng, scale=edge_strut)
         system = lower
         if long_range is not None:
-            far, weight = long_range.terms(pos, nn_strut, rng)
+            far, weight = long_range.terms(pos, nn_strut, rng, extra=extra)
             b += far
             system = lower.copy()
             system.data[diagonal] += weight  # only deg_H changes

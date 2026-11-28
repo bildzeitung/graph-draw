@@ -113,6 +113,32 @@ Cap sampling is the existing answer to hubs: it drops most of a hub's struts, bu
 
 Seconds, seed 0, fastest of three with the settings interleaved (`timing`). The machine was busy with other work, so the absolute times are slow, but every setting saw the same load.
 
+### On the anvaka corpus (`general_anvaka.csv`, Nov 28, 2026)
+
+The same eight settings on the 75 distinct graphs of [anvaka's library comparison](../../samples/README.md), 3 seeds each:
+
+| Setting | Crossings | Stress | RNG quality | kNN quality | Community | Balanced | Time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| all struts (default) | 1.69 | 1.15 | 1.41 | 1.43 | 1.14 | 1.40 | 1.00× |
+| cap | 1.70 | 1.27 | 1.65 | 1.46 | 1.14 | 1.50 | 0.69× |
+| lr4 | 1.41 | **1.06** | 1.27 | 1.30 | 1.02 | 1.25 | 1.55× |
+| cap + lr4 | 1.24 | 1.13 | 1.30 | 1.18 | 1.01 | 1.21 | 1.18× |
+| s64 w16 | 1.39 | 1.14 | 1.26 | 1.23 | 1.01 | 1.25 | 1.70× |
+| cap + s64 w16 | **1.22** | 1.23 | 1.24 | 1.12 | **1.00** | **1.20** | 1.34× |
+| s256 w64 | 1.52 | 1.28 | 1.21 | 1.19 | **1.00** | 1.29 | 2.13× |
+| cap + s256 w64 | 1.23 | 1.34 | **1.19** | **1.11** | **1.00** | 1.21 | 1.80× |
+
+The gap to the default is wider here than on the study graphs. The corpus has many hub-heavy and leafy graphs and only a few large meshes.
+- **Gains:** with cap + s64 w16, crossings fall on 45 of the 75 graphs by more than 5%:
+  - starOfStars: 21k → 322
+  - megaStars: 18.7k → 2.6k, and 25 s → 3.4 s
+  - wordnet_nouns: 247k → 82k
+  - EVA: 7.5k → 3.0k
+  - Erdos02: 1.1 M → 0.44 M
+- **Losses:** crossings rise on 15 graphs, among them fs_541_1 (19k → 36k), rajat14 and the small chains and rings (olm1000, G11, qh882).
+
+[Leaf discs](../leafdiscs/README.md), a later option, do better still on this corpus (balanced regret 1.04 against 1.46 for all struts, in a separate run). They do it by removing the leaf struts instead of sampling them.
+
 ## What this changes
 
 1. **New option:** `long_range_samples`, `long_range_weight`, `long_range_mode` and `long_range_pivots`. Off by default, so default layouts are unchanged.
@@ -135,6 +161,7 @@ Seconds, seed 0, fastest of three with the settings interleaved (`timing`). The 
 uv run python analysis/longrange.py clusters    # 780 runs, about 2 min on 24 cores
 uv run python analysis/longrange.py strength    # 240 runs, about 1 min
 uv run python analysis/longrange.py general     # 672 runs, about 15 min
+uv run python analysis/longrange.py general --corpus anvaka -j 12   # 1,800 runs, about 30 min
 uv run python analysis/longrange.py analyse     # the tables above, and per-graph tables
 uv run python analysis/longrange.py timing      # timing.txt, about 10 min
 uv run python analysis/longrange.py pictures    # lfr.png

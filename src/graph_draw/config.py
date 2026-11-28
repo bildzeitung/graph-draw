@@ -21,8 +21,8 @@ class LayoutConfig:
 
     The defaults are the centroid-free setting from docs/followup/ (centroid 0,
     omega 1.5, pruned coarsening), with omega raised on pruned levels (interlevel_mode
-    "excess", docs/omega/) and strut factor 32 (docs/clustering/).
-    ``layout_preset("thesis")`` gives the thesis defaults.
+    "excess", docs/omega/), strut factor 32 (docs/clustering/) and leaf discs
+    (docs/leafdiscs/). ``layout_preset("thesis")`` gives the thesis defaults.
     """
 
     # Number of smoothing (Gauss-Seidel) iterations applied to every level (§3.6).
@@ -72,6 +72,10 @@ class LayoutConfig:
     long_range_mode: str = "push"
     # Pivots for estimating graph distances on levels above 2000 vertices.
     long_range_pivots: int = 16
+    # Leaf discs (docs/leafdiscs/): smooth each level without its leaves, with every hub a disc whose
+    # neighbours sit leaf_spacing edge lengths apart on a ring around it; then put the leaves on the rings.
+    leaf_discs: bool = True
+    leaf_spacing: float = 0.25
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -79,7 +83,7 @@ class LayoutConfig:
         _check_finite(self, "layout")
         if self.iterations < 0:
             raise ValueError("layout.iterations must be >= 0")
-        for name in ("edge_strut_length", "strut_factor", "interlevel_scale"):
+        for name in ("edge_strut_length", "strut_factor", "interlevel_scale", "leaf_spacing"):
             if getattr(self, name) <= 0:
                 raise ValueError(f"layout.{name} must be > 0")
         if self.centroid_factor < 0:
@@ -139,6 +143,8 @@ PRESETS: dict[str, dict[str, Any]] = {
         "long_range_weight": 1.0,
         "long_range_mode": "push",
         "long_range_pivots": 16,
+        "leaf_discs": False,
+        "leaf_spacing": 1.0,
     },
 }
 
@@ -312,6 +318,8 @@ long_range_samples = 0     # > 0: random long-range struts per vertex per iterat
 long_range_weight = 1.0
 long_range_mode = "push"   # or "spring": also pull pairs drawn too far apart
 long_range_pivots = 16     # pivots for estimating graph distances on large levels
+leaf_discs = true          # lay hubs and their leaves out as discs (leaves skip smoothing); false: thesis
+leaf_spacing = 0.25        # leaf discs: neighbours this many edge lengths apart on a hub's ring
 # seed = 42                # set for reproducible layouts
 
 [render]

@@ -116,3 +116,17 @@ def test_long_range_separates_sparse_communities() -> None:
 def test_config_validation(bad: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="long_range"):
         LayoutConfig(**bad).validate()  # ty: ignore[invalid-argument-type]
+
+
+def test_disc_radii_lengthen_long_range_struts() -> None:
+    n, edges, _ = _grid(30)
+    far = LongRange(n, edges, 8, 1.0, "push", 8, np.random.default_rng(0))
+    pos = np.random.default_rng(1).normal(size=(n, 2)) * 20.0
+    extra = np.random.default_rng(3).uniform(0.0, 5.0, n)
+    plain = far.terms(pos, 4.0, np.random.default_rng(2))
+    wide = far.terms(pos, 4.0, np.random.default_rng(2), extra=extra)
+    assert wide[1].sum() > plain[1].sum()  # longer push struts: more pairs drawn too close
+    if longrange._kernels() is not None:
+        slow = far.terms(pos, 4.0, np.random.default_rng(2), compiled=False, extra=extra)
+        np.testing.assert_allclose(wide[0], slow[0], rtol=1e-12, atol=1e-9)
+        np.testing.assert_array_equal(wide[1], slow[1])

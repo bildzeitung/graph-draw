@@ -96,9 +96,18 @@ class LongRange:
         return d
 
     def terms(
-        self, pos: np.ndarray, nn_len: float, rng: np.random.Generator, compiled: bool = True
+        self,
+        pos: np.ndarray,
+        nn_len: float,
+        rng: np.random.Generator,
+        compiled: bool = True,
+        extra: np.ndarray | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """This iteration's active struts, as (weighted endpoint sum, total weight) per vertex.
+
+        ``extra`` (per vertex) lengthens each strut by extra_i + extra_j: the
+        disc radii of leaf discs, so that discs far apart in the graph push
+        each other apart too.
 
         The endpoint u_ij lies on the line through v_i and v_j, half the strut
         length from their midpoint on v_i's side, as for every strut (eq. 3.4).
@@ -109,17 +118,19 @@ class LongRange:
         j = rng.integers(0, n - 1, size=n * s)
         j += j >= i  # uniform over the other vertices
         tol = COINCIDENT * nn_len
+        add = np.zeros(n) if extra is None else np.asarray(extra, dtype=np.float64)
         kernels = _kernels() if compiled else None
         if kernels is not None:
             exact = self.exact if self.exact is not None else np.zeros((0, 0), dtype=np.int32)
             marks = self.landmarks if self.landmarks is not None else np.zeros((0, 0), dtype=np.int16)
             total, count = kernels.far_terms(
-                pos, j, s, exact, marks, self.exact is not None, 0.5 * nn_len, self.mode == "push", tol
+                pos, j, s, exact, marks, self.exact is not None, 0.5 * nn_len, self.mode == "push", tol, add
             )
             return self.weight * total, self.weight * count
         d = self.distances(i, j)
         keep = d >= 3  # nearer pairs already have an edge or a neighbour-of-neighbour strut
-        i, j, length = i[keep], j[keep], 0.5 * nn_len * d[keep]
+        i, j = i[keep], j[keep]
+        length = 0.5 * nn_len * d[keep] + add[i] + add[j]
         pi, pj = pos[i], pos[j]
         diff = pi - pj
         dist = np.sqrt((diff * diff).sum(axis=1))

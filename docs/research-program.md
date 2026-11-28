@@ -40,9 +40,9 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
 | 5.6 | Graphviz engine | Can it sit beside neato and sfdp? | A `gvplugin` layout library over the C core, selected with `-K` | M | Not started |
 
-**What to do next.** The planned follow-up experiments are all done, so the next choice is open. Pillar 3 has room for your own ideas. The baseline comparison (4.1) is the obvious next experiment now that communities and 3D work.
+**What to do next.** Leaf discs (3.3) are now the default. Their open follow-ups are twins between hubs (fans, like discs round one hub) and running them with long-range struts. After that, Pillar 3 has room for more of your ideas, and the baseline comparison (4.1) is the obvious next experiment.
 
-Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). 2.9 and 2.10 are done: compiled samplers, but no rule to pick one; 3D is better on most graphs and the CLI writes it ([`docs/sampling3d/`](sampling3d/README.md)). 4.5 is done: sampled long-range struts close the clustering gap to Fruchterman–Reingold, as an option ([`docs/longrange/`](longrange/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). 2.9 and 2.10 are done: compiled samplers, but no rule to pick one; 3D is better on most graphs and the CLI writes it ([`docs/sampling3d/`](sampling3d/README.md)). 4.5 is done: sampled long-range struts close the clustering gap to Fruchterman–Reingold, as an option ([`docs/longrange/`](longrange/README.md)). 3.3 is done: leaf discs are the best setting so far on graphs with leaves, and now the default ([`docs/leafdiscs/`](leafdiscs/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -192,6 +192,12 @@ All implemented as options and tested; write-up in [`docs/benson/`](benson/READM
 - **Centroid repulsion (2.4, 4.4).** The weights sweep found that with ω around 1.5 the centroid factor can be 0. That gave the best mesh layouts so far: crack 0 crossings with stress 0.009, Sierpinski 26 crossings, and no fisheye.
 
 Program changes: 1.2 closed; 2.3 and 4.4 parked; 1.5, 2.4, 2.6, 2.7 and 4.2 advanced; new workstreams 2.9 (adaptive sampling) and 2.10 (3D).
+
+### 3.3 Leaf discs
+
+When it comes to expanding a hub with a lot of leaves, using the full layout algorithm seems heavy: it seems reasonable to simply distribute the leaves around the hub. The radius of hub + edge + leaf is then a kind of bounding circle that could be force-directed apart.
+
+**Result (Nov 28, 2026):** implemented as `leaf_discs = true`. Each level is smoothed without its leaves, with every hub a disc whose struts are lengthened by its radius, and the leaves then go on a ring round the hub. On the anvaka corpus the balanced regret falls from 1.46 (all struts) to 1.04, and on the study corpus from 1.31 to 1.08. megaStars drops from 18,704 crossings to 12 and from 17 s to 0.4 s, and trees draw 4–7× fewer crossings. Graphs with no leaves on any level are unchanged. Now the default. See [`docs/leafdiscs/`](leafdiscs/README.md).
 
 ## Pillar 4: the state of the art since 2009
 

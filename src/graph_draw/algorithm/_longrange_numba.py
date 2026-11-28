@@ -13,7 +13,9 @@ from numba import njit
 
 
 @njit(cache=True)
-def far_terms(pos, partners, samples, exact, marks, use_exact, half_unit, push, tol):  # pragma: no cover
+def far_terms(
+    pos, partners, samples, exact, marks, use_exact, half_unit, push, tol, extra
+):  # pragma: no cover
     """Weighted-by-1 endpoint sums and counts of each vertex's active long-range struts."""
     n, dim = pos.shape
     total = np.zeros((n, dim))
@@ -32,7 +34,7 @@ def far_terms(pos, partners, samples, exact, marks, use_exact, half_unit, push, 
                         d = x
             if d < 3:
                 continue  # an edge or a neighbour-of-neighbour strut already
-            length = half_unit * d
+            length = half_unit * d + extra[v] + extra[w]
             r2 = 0.0
             for k in range(dim):
                 x = pos[v, k] - pos[w, k]

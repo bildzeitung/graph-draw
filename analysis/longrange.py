@@ -5,6 +5,8 @@ clusters  community separation on Noack's and the LFR graphs, with and without
 strength  samples x weight on the community graphs (cap sampling, 2D).
 general   the 23 graphs of the omega study plus the cluster graphs: does the
           option hurt elsewhere, and can it replace struts around hubs?
+          --corpus anvaka runs it on the 75 distinct graphs of
+          samples/download_anvaka.py instead (general_anvaka.csv).
 analyse   the tables in docs/longrange/README.md.
 timing    layout time on the large graphs, fastest of three.
 pictures  LFR drawings with and without long-range struts.
@@ -12,6 +14,7 @@ pictures  LFR drawings with and without long-range struts.
     uv run python analysis/longrange.py clusters
     uv run python analysis/longrange.py strength
     uv run python analysis/longrange.py general
+    uv run python analysis/longrange.py general --corpus anvaka
     uv run python analysis/longrange.py analyse
     uv run python analysis/longrange.py timing
     uv run python analysis/longrange.py pictures
@@ -111,16 +114,38 @@ def strength(seeds: SeedsOpt = 3, jobs: JobsOpt = CPUS) -> None:
     _cluster_runs(STRENGTH, STRENGTH_GRAPHS, seeds, jobs, "strength.csv")
 
 
+ANVAKA = ROOT / "samples" / "graphs" / "anvaka"
+ANVAKA_DUPLICATES = {"bench_CSphd", "bench_powerGrid"}  # same graphs as ss_CSphd and ss_USpowerGrid
+
+
+def anvaka_graphs() -> list[str]:
+    """The anvaka corpus, largest first (so the pool doesn't end on one long run)."""
+    manifest = ANVAKA / "manifest.csv"
+    if not manifest.exists():
+        raise typer.BadParameter("run samples/download_anvaka.py first")
+    with open(manifest, newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["name"] not in ANVAKA_DUPLICATES]
+    rows.sort(key=lambda r: -int(r["edges"]))
+    return [f"anvaka/{r['name']}" for r in rows]
+
+
 @app.command(help="Every omega-study graph and the cluster graphs, 2D, with and without long-range struts.")
-def general(seeds: SeedsOpt = 3, jobs: JobsOpt = CPUS) -> None:
+def general(
+    seeds: SeedsOpt = 3,
+    jobs: JobsOpt = CPUS,
+    corpus: Annotated[str, typer.Option(help="study (omega + cluster graphs) or anvaka")] = "study",
+) -> None:
+    if corpus not in ("study", "anvaka"):
+        raise typer.BadParameter("corpus must be study or anvaka")
+    names = anvaka_graphs() if corpus == "anvaka" else sampling3d.graphs()
     runs = [
         sampling3d.Run(g, name, opts, s)
-        for g in sampling3d.graphs()
+        for g in names
         for name, opts in GENERAL.items()
         for s in range(seeds)
     ]
     sampling3d.OUT = OUT  # execute() writes to sampling3d.OUT
-    sampling3d.execute(runs, OUT / "general.csv", jobs)
+    sampling3d.execute(runs, OUT / ("general.csv" if corpus == "study" else "general_anvaka.csv"), jobs)
 
 
 def _cluster_table(name: str, methods: list[str], metric: str = "community") -> None:
@@ -163,13 +188,14 @@ def analyse() -> None:
         typer.echo("\n## Strength (cap sampling, 2D)\n")
         _cluster_table("strength.csv", list(STRENGTH))
         _seconds("strength.csv", list(STRENGTH))
-    if (OUT / "general.csv").exists():
-        sampling3d.OUT = OUT
-        m = sampling3d._means("general.csv")
-        typer.echo("\n## General: regret against the best setting per graph\n")
-        sampling3d.regret_table(m, list(GENERAL), list(sampling3d.METRICS))
-        for metric in ("crossings", "stress", "q_knn", "community", "seconds"):
-            sampling3d.per_graph(m, list(GENERAL), metric)
+    for name, title in (("general.csv", "General"), ("general_anvaka.csv", "General, anvaka corpus")):
+        if (OUT / name).exists():
+            sampling3d.OUT = OUT
+            m = sampling3d._means(name)
+            typer.echo(f"\n## {title}: regret against the best setting per graph\n")
+            sampling3d.regret_table(m, list(GENERAL), list(sampling3d.METRICS))
+            for metric in ("crossings", "stress", "q_knn", "community", "seconds"):
+                sampling3d.per_graph(m, list(GENERAL), metric)
 
 
 TIMING = {k: GENERAL[k] for k in ("all", "cap1", "cap1_lr4", "cap1_s64_w16", "cap1_s256_w64")}

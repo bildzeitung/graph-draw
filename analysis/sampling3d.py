@@ -18,6 +18,7 @@ analyse   the tables in docs/sampling3d/README.md.
 from __future__ import annotations
 
 import csv
+import json
 import math
 import os
 import statistics
@@ -134,10 +135,26 @@ def execute(runs: list[Run], out: Path, jobs: int) -> None:
     # Largest graphs first, so the pool doesn't end on one long run.
     big = {"real_world/finan512": 0, "real_world/bcsstk31": 1, "real_world/fe_ocean": 2}
     runs = sorted(runs, key=lambda r: big.get(r.graph, 9))
+    # Each finished run is appended to a .partial.jsonl file, and a restart skips the runs it holds,
+    # so a crash or interruption loses nothing that finished.
+    partial = out.with_suffix(".partial.jsonl")
     rows: list[dict[str, Any]] = []
-    with ProcessPoolExecutor(min(jobs, len(runs)), mp_context=get_context("spawn")) as pool:
-        for fut in as_completed([pool.submit(measure, r) for r in runs]):
-            rows.append(fut.result())
+    if partial.exists():
+        rows = [json.loads(line) for line in partial.read_text().splitlines() if line.strip()]
+    done = {_run_key(r) for r in rows}
+    todo = [r for r in runs if (r.graph, r.label, r.seed, r.dimensions, r.flatten) not in done]
+    if rows:
+        typer.echo(f"resuming: {len(rows)} runs already in {partial.name}, {len(todo)} to go")
+    OUT.mkdir(parents=True, exist_ok=True)
+    if todo:
+        with (
+            ProcessPoolExecutor(min(jobs, len(todo)), mp_context=get_context("spawn")) as pool,
+            open(partial, "a") as log,
+        ):
+            for fut in as_completed([pool.submit(measure, r) for r in todo]):
+                rows.append(fut.result())
+                log.write(json.dumps(rows[-1], default=lambda x: x.item()) + "\n")  # numpy scalars
+                log.flush()
     rows.sort(key=lambda r: (r["graph"], r["label"], r["seed"]))
     fields = list(dict.fromkeys(k for r in rows for k in r))
     OUT.mkdir(parents=True, exist_ok=True)
@@ -145,7 +162,12 @@ def execute(runs: list[Run], out: Path, jobs: int) -> None:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
+    partial.unlink(missing_ok=True)
     typer.echo(f"wrote {out} ({len(rows)} runs)")
+
+
+def _run_key(row: dict[str, Any]) -> tuple[str, str, int, int, int]:
+    return (row["graph"], row["label"], int(row["seed"]), int(row["dimensions"]), int(row["flatten"]))
 
 
 @app.command(help="All struts, cap and round-robin sampling at the current defaults, 2D.")
