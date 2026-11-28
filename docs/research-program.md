@@ -8,27 +8,29 @@ The program has five pillars: future work proposed in the thesis, improvements s
 
 ## Overview
 
-Twenty-five workstreams: five from the thesis, eight from today's experiments, six from the state of the art and six on integration with diagram tools. Effort is a rough guess: S is a day or less, M a few days, L a week or more.
+Twenty-seven workstreams: five from the thesis, ten from experiments (two added after Dr. Benson's extensions were tested), six from the state of the art and six on integration with diagram tools. Effort is a rough guess: S is a day or less, M a few days, L a week or more.
 
 | ID | Workstream | Question it answers | First experiment | Effort | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1.1 | Adaptive interlevel scale | Does setting ω per level from the vertex ratio between levels beat one fixed ω? | Compare against the tuned fixed ω on the six real-world graphs | S | Not started |
-| 1.2 | Adaptive iteration count | Can a displacement threshold choose the iterations per level? | Stopping rule on the existing trace data, then live | M | Not started |
-| 1.3 | Alternative coarsening | Do other coarsening schemes give better layouts or shallower hierarchies? | Implement one alternative behind a `coarsening` option; compare levels and crossings | L | Not started |
+| 1.2 | Adaptive iteration count | Can a displacement threshold choose the iterations per level? | Stopping rule on the existing trace data, then live | M | Done |
+| 1.3 | Alternative coarsening | Do other coarsening schemes give better layouts or shallower hierarchies? | Implement one alternative behind a `coarsening` option; compare levels and crossings | L | In progress |
 | 1.4 | Parallel smoothing | Can the smoothing step use many cores? | Red-black or multicolour Gauss-Seidel; compare speed and results | M | Not started |
-| 1.5 | Clustering | Does the algorithm separate clusters in Noack's test graphs? | Reproduce thesis Fig. 6.1 and score cluster separation | M | Not started |
+| 1.5 | Clustering | Does the algorithm separate clusters in Noack's test graphs? | Reproduce thesis Fig. 6.1, and sweep LFR mixing μ, with and without cap sampling | S | In progress |
 | 2.1 | Coarse-weighted iteration budgets | Should coarse levels get more iterations than the finest? | Schedules such as 80 coarse / 5 finest across all sample graphs | S | Not started |
 | 2.2 | Regime detection | Can diameter / √\|V\| pick the iteration and ω policy for a graph? | Validate the split on more graphs, then a two-policy rule | M | Not started |
-| 2.3 | Solving each level more exactly | Is one Gauss-Seidel sweep per update the right inner solve? | Replace the sweep with a few sweeps or a sparse direct solve; compare | M | Not started |
-| 2.4 | Centroid repulsion near the centroid | Would a repulsion that fades near the centroid remove the fisheye hole and the Appendix A bend? | Distance-scaled L\_c variant on grids and Appendix A graphs | S | Not started |
-| 2.5 | Wider and smarter parameter search | Where are the true optima for fe\_ocean and bcsstk31? | Extended ranges, then adaptive search instead of grids | M | Not started |
-| 2.6 | Quality beyond crossings | Do fewer crossings mean better drawings? | Add H&J edge-length uniformity and neighbourhood preservation; re-rank tuned settings | M | Not started |
-| 2.7 | Cost on hub-heavy graphs | Can neighbour-of-neighbour struts stay affordable around hubs? | Measure strut counts and time on stars, trees, add32 | S | Not started |
+| 2.3 | Solving each level more exactly | Is one Gauss-Seidel sweep per update the right inner solve? | Replace the sweep with a few sweeps or a sparse direct solve; compare | M | Parked |
+| 2.4 | Dropping the centroid repulsion | Does centroid 0 with ω ≈ 1.5 hold beyond meshes, and what replaces it on shallow hierarchies? | Centroid 0 on the six real-world graphs; a fading L\_c only where ω has too few levels to act | S | In progress |
+| 2.5 | Wider and smarter parameter search | Where are the true optima for fe\_ocean and bcsstk31? | Extended ranges including centroid 0, scored on crossings, shape quality and stress; then adaptive search | M | Not started |
+| 2.6 | Quality beyond crossings | Do fewer crossings mean better drawings? | Shape quality, stress and community separation added; still to add H&J edge-length uniformity and crossing angle | M | In progress |
+| 2.7 | Cost on hub-heavy graphs | Can neighbour-of-neighbour struts stay affordable around hubs? | Time pruned coarsening and the samplers on stars, trees, add32 | S | In progress |
 | 2.8 | Statistical power | Which conclusions survive more seeds? | Re-run key comparisons with 10+ seeds and confidence intervals | S | Not started |
+| 2.9 | Graph-adaptive strut sampling | Can the strut sampler be picked per graph and be a real speed win? | Compiled cap and round-robin samplers; pick by regime (2.2); time on hub-heavy graphs | M | Not started |
+| 2.10 | 3D layouts | Are 3D layouts worth exposing, and do they help 2D? | 3D on the real-world graphs; a 3D output format; 3D layout flattened as a 2D start | M | Not started |
 | 4.1 | Baseline comparison | How does graph-draw compare with current methods on the same graphs? | Run Graphviz sfdp, an SGD stress layout and ForceAtlas2 on the sample and real-world graphs | M | Not started |
-| 4.2 | Standard benchmarks and metrics | Are results here comparable with the literature? | Add stress and neighbourhood preservation; adopt benchmark sets from Di Bartolomeo et al. | M | Not started |
+| 4.2 | Standard benchmarks and metrics | Are results here comparable with the literature? | Stress and neighbourhood preservation added; adopt benchmark sets from Di Bartolomeo et al. | M | In progress |
 | 4.3 | Stress-based refinement | Does an SGD stress pass at the finest level improve drawings? | Finest-level SGD refinement against current smoothing, scored on crossings and stress | M | Not started |
-| 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Not started |
+| 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Parked |
 | 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Not started |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
@@ -37,6 +39,15 @@ Twenty-five workstreams: five from the thesis, eight from today's experiments, s
 | 5.4 | Typst plugin | Can a Typst package lay out graphs natively? | WASM plugin returning coordinates, drawn with CeTZ or Fletcher | M | Not started |
 | 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
 | 5.6 | Graphviz engine | Can it sit beside neato and sfdp? | A `gvplugin` layout library over the C core, selected with `-K` | M | Not started |
+
+**What to do next (after the Benson results).**
+
+1. **2.4:** test centroid 0 with ω ≈ 1.5 on the real-world graphs. It is the cheapest lead and the largest gain seen on meshes.
+2. **2.8:** re-run the two headline Benson results with 10 seeds: centroid 0, and cap sampling on community graphs. Both used 3 seeds.
+3. **2.5:** re-tune the real-world graphs with centroid 0 in the grid, scored on shape quality and stress as well as crossings.
+4. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D, which now have the tools they need.
+
+Parked: 2.3 (converging each level made drawings worse) and 4.4 (centroid 0 may make a bounded push unnecessary; revisit after 2.4). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -54,9 +65,11 @@ The thesis suggests a per-level factor from the vertex ratio between adjacent le
 
 The thesis suggests stopping when the normalised sum of vertex displacements falls below a threshold. Today's trace says this measures convergence, not quality: it would help mesh-like graphs, where converging improves the drawing, and hurt trees and small-world graphs, where it makes it worse. The experiment should test a displacement rule on its own and combined with the regime test in 2.2.
 
+**Result:** Dr. Benson's stopping tolerance tested this ([3.2](#32-dr-maurice-bensons-extensions-emails-20192020)). Running each level to 10⁻³ or 10⁻⁴ strut lengths was 15–40× slower and worse on every graph, meshes included. On meshes the tolerance was never reached within 1,000 iterations. Closed: with ω > 1, converging the fine levels undoes the coarse-level spreading.
+
 ### 1.3 Alternative coarsening (§6.2)
 
-Candidates named in the thesis: Hadany and Harel's cost function, Harel and Koren's k-centre approximation, the maximal independent sets of Gajer et al. (GRIP), Hachul and Jünger's linear-time solar-system partitioning (FM³), Hu's heuristic choice between two schemes, and property-driven schemes in the style of TopoLayout. The 6-ary tree with 1,555 vertices needs 60 levels under the current matching, so trees and hubs are the obvious first test cases. Pruned Walshaw coarsening ([3.1](#31-pruned-walshaw-coarsening)) is a cheap first candidate.
+Candidates named in the thesis: Hadany and Harel's cost function, Harel and Koren's k-centre approximation, the maximal independent sets of Gajer et al. (GRIP), Hachul and Jünger's linear-time solar-system partitioning (FM³), Hu's heuristic choice between two schemes, and property-driven schemes in the style of TopoLayout. The 6-ary tree with 1,555 vertices needs 60 levels under the current matching, so trees and hubs are the obvious first test cases. Pruned Walshaw coarsening ([3.1](#31-pruned-walshaw-coarsening)) is done and fixes trees. The other schemes remain open.
 
 ### 1.4 Parallel smoothing (§6.3)
 
@@ -65,6 +78,8 @@ The crossing counter and the tuner already use all cores; the smoothing does not
 ### 1.5 Clustering (§6.4)
 
 The thesis replicates Noack's G(k, n, p\_int, p\_ext) example: 8 clusters of 50 vertices, with the inter-cluster edge probability varied from 10% to 60% (Fig. 6.1). Reproducing it needs a cluster-separation measure, which would also be a new metric under 2.6.
+
+The measure now exists (community separation: kNN purity), with LFR benchmark graphs in `samples/`. Cap strut sampling nearly doubled separation on LFR graphs at μ ≈ 0.1, and 3D doubled it again. Next: Noack's graphs, and an LFR sweep over μ to find where separation fails.
 
 ## Pillar 2: leads from today's experiments
 
@@ -87,30 +102,56 @@ The diameter takes a few BFS sweeps to estimate. The open question is whether tw
 
 A 30×30 grid needs about 2,000 Gauss-Seidel sweeps to reach the model's equilibrium; the algorithm uses 20 per level. So drawings are partly smoothed multi-level results, not equilibria of the §3.5 energy. Two ways to test this: several sweeps per strut update, or an exact sparse solve of each level's linear system. Either shows whether the equilibrium itself is a better drawing, separately from the iteration-count question.
 
-### 2.4 Centroid repulsion near the centroid
+**Parked:** the stopping-tolerance runs (1.2) ran each level close to equilibrium and made every drawing worse. An exact solve would push further the same way.
+
+### 2.4 Dropping the centroid repulsion
 
 Equation 3.3 pushes every vertex outward by a constant L\_c, however close it is to the centroid. That force jumps at the centroid, which explains two observations:
 
 - the empty fisheye hole in grids and Sierpinski graphs at the default settings;
 - the Appendix A three-vertex path bending to 130° unless L\_c = 0.
 
-The experiment: a variant whose push scales with distance near the centroid, compared on grids and the Appendix A graphs. This changes the model, so it is a research question, not a fix.
+The original plan was a variant whose push scales with distance near the centroid.
+
+**New lead:** Dr. Benson's weights sweep (3.2) found that, with ω ≈ 1.5, centroid factor 0 gives the best mesh drawings so far: crack 0 crossings with stress 0.009, Sierpinski 26 crossings, and no fisheye. The coarse-level spreading from ω does the centroid's job. With ω 1, centroid 0 collapses.
+
+Two experiments follow:
+- Test centroid 0, ω ≈ 1.5 on the six real-world graphs and the leafy graphs. If it holds, it could become the default.
+- Small graphs have too few levels for ω to act; the Appendix A graphs and most diagrams (5.2) are of this kind. A fading L\_c is still needed for them.
 
 ### 2.5 Wider and smarter parameter search
 
-Three tuned optima sit at the edge of their grids: add32 (ω 2.0, strut 32), fe\_ocean (strut 32, ω 2.0) and bcsstk31 (strut 32). add32's extended sweep found a plateau further out at ω 2.6–3.0. A large-graph sweep takes about 25 minutes, so an adaptive search over continuous ranges, with iterations as a fourth dimension, would cover more ground than grids.
+Three tuned optima sit at the edge of their grids: add32 (ω 2.0, strut 32), fe\_ocean (strut 32, ω 2.0) and bcsstk31 (strut 32). add32's extended sweep found a plateau further out at ω 2.6–3.0. A large-graph sweep takes about 25 minutes, so an adaptive search over continuous ranges, with iterations as a fourth dimension, would cover more ground than grids. The centroid factor should now go down to 0 (2.4). Score on shape quality and stress as well as crossings, which disagree on some graphs (finan512, the 6-ary tree).
 
 ### 2.6 Quality beyond crossings
 
-Crossings are the only quality measure so far. The thesis itself notes that the Sierpinski drawing with the fewest crossings lost detail (§5). The metric registry is ready for Hachul and Jünger's edge-length uniformity, neighbourhood preservation and a cluster-separation score (1.5). The test is whether the tuned settings keep their ranking under these.
+The thesis itself notes that the Sierpinski drawing with the fewest crossings lost detail (§5).
+
+**Mostly done:** shape-based quality (Gabriel, RNG, EMST, kNN; Eades et al. 2017), stress and community separation are now metrics. The tuned real-world settings keep their ranking under them, and pruned trees score much higher. They also showed the gallery had misread finan512. Left: Hachul and Jünger's edge-length uniformity, and crossing angle (4.2).
 
 ### 2.7 Cost on hub-heavy graphs
 
 Neighbour-of-neighbour struts grow with the sum of squared degrees. A 300-leaf star at ω 1.5 took over 100 seconds, matching the thesis's O(|V|⁴) worst case (§4.5). Options to compare: capping struts per hub, sampling them, or coarsening that collapses hubs early (1.3).
 
+Two now exist. Pruned coarsening made a star 40× faster (3.1). The cap and round-robin samplers (3.2) keep 12–50% of struts, but they are pure Python and slower than the sparse product they replace. A compiled sampler is 2.9.
+
 ### 2.8 Statistical power
 
 Most comparisons used 3–5 seeds, so differences under about 10–20% are noise. The headline results (ω over strut factor; scenario 2 over scenario 1; the two iteration regimes) are far larger. The close calls should be re-run with 10 or more seeds before anything is built on them, for example strut factors along the ω plateau.
+
+### 2.9 Graph-adaptive strut sampling
+
+The two samplers suit different graphs (3.2). Cap sampling separates communities but hurts meshes at α = 1. Round-robin is better on meshes but keeps the within-cluster struts. Questions:
+- Can the regime test (2.2), or a clustering coefficient, pick the sampler?
+- Is there a hybrid that does both?
+- Compiled (Numba) versions are needed before timing on hub-heavy graphs, where struts grow with the square of degree.
+
+### 2.10 3D layouts
+
+3D cost the same as 2D and scored better on most graphs: 3elt kNN quality rose from 0.34 to 0.88, and LFR community separation doubled. Only flat meshes like crack gained nothing. Three questions:
+- Does it hold on the real-world graphs?
+- What 3D output should the CLI write? SVG is flat: glTF, or an interactive HTML viewer.
+- Does a 3D layout, flattened, make a better start for a 2D one? Layouts in 3D can untangle folds that 2D cannot.
 
 ## Pillar 3: your ideas
 
@@ -132,8 +173,10 @@ All implemented as options and tested; write-up in [`docs/benson/`](benson/READM
 - **Adaptive iteration count (1.2).** A Gauss-Seidel stopping tolerance was 15–40× slower and worse on every graph. Converging the fine levels undoes the coarse-level spreading.
 - **Quality beyond crossings (2.6).** Shape-based quality (Eades et al. 2017) and stress are now metrics. They confirm tuned layouts and pruned trees are better, and correct the gallery's reading of finan512.
 - **3D layouts.** Nearly free, and better on most graphs (3elt kNN quality 0.34 → 0.88; LFR community separation doubles).
-- **Weighted energy / local Kamada–Kawai.** Thesis weights beat local Kamada–Kawai almost everywhere.
+- **Weighted energy / local Kamada–Kawai.** Thesis weights beat local Kamada–Kawai almost everywhere. Closed.
 - **Centroid repulsion (2.4, 4.4).** The weights sweep found that with ω around 1.5 the centroid factor can be 0. That gave the best mesh layouts so far: crack 0 crossings with stress 0.009, Sierpinski 26 crossings, and no fisheye.
+
+Program changes: 1.2 closed; 2.3 and 4.4 parked; 1.5, 2.4, 2.6, 2.7 and 4.2 advanced; new workstreams 2.9 (adaptive sampling) and 2.10 (3D).
 
 ## Pillar 4: the state of the art since 2009
 
@@ -183,10 +226,10 @@ These hold for every target, so they belong in the core before any integration.
 
 Every workstream reuses the same test bed, so its results compare directly with today's.
 
-- **Graphs:** the synthetic sample graphs (Appendix A, Chapters 4 and 5) and the six real-world graphs from §4.4.
+- **Graphs:** the synthetic sample graphs (Appendix A, Chapters 4 and 5), leafy graphs, an LFR community graph, the six real-world graphs from §4.4, and 3elt.
 - **Baselines:** the tuned configs in `samples/configs/tuned/` and the iteration-study data in `docs/iterations/`.
-- **Scoring:** exact edge crossings through the metric registry; new metrics from 2.6 join it as they land.
-- **Experiments:** `graph-draw-tune` for parameter sweeps; the `schedule` and `observer` hooks with `analysis/iterations.py` for per-level and per-iteration studies.
+- **Scoring:** exact edge crossings, shape-based quality, stress and community separation, all through the metric registry. Report more than crossings: they disagree on some graphs.
+- **Experiments:** `graph-draw-tune` for parameter sweeps; the `schedule` and `observer` hooks with `analysis/iterations.py` for per-level and per-iteration studies; `analysis/benson.py` for multi-graph, multi-metric comparisons.
 - **Changes to the algorithm** go behind a config option, defaulting to the thesis behaviour, so baselines stay reproducible.
 - **Write-ups:** each finished workstream gets a short write-up under `docs/`, like the tuning and iteration studies.
 
