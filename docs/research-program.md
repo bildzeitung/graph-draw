@@ -20,11 +20,11 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 2.1 | Coarse-weighted iteration budgets | Should coarse levels get more iterations than the finest? | Schedules such as 80 coarse / 5 finest across all sample graphs | S | Not started |
 | 2.2 | Regime detection | Can diameter / √\|V\| pick the iteration and ω policy for a graph? | Validate the split on more graphs, then a two-policy rule | M | Not started |
 | 2.3 | Solving each level more exactly | Is one Gauss-Seidel sweep per update the right inner solve? | Replace the sweep with a few sweeps or a sparse direct solve; compare | M | Parked |
-| 2.4 | Dropping the centroid repulsion | Does centroid 0 with ω ≈ 1.5 hold beyond meshes, and what replaces it on shallow hierarchies? | Centroid 0 on the six real-world graphs; a fading L\_c only where ω has too few levels to act | S | In progress |
-| 2.5 | Wider and smarter parameter search | Where are the true optima for fe\_ocean and bcsstk31? | Extended ranges including centroid 0, scored on crossings, shape quality and stress; then adaptive search | M | Not started |
+| 2.4 | Dropping the centroid repulsion | Does centroid 0 with ω ≈ 1.5 hold beyond meshes, and what replaces it on shallow hierarchies? | Centroid 0 on the six real-world graphs; a fading L\_c only where ω has too few levels to act | S | Done |
+| 2.5 | Wider and smarter parameter search | Where are the true optima for fe\_ocean and bcsstk31? | Extended ranges including centroid 0, scored on crossings, shape quality and stress; then adaptive search | M | Done |
 | 2.6 | Quality beyond crossings | Do fewer crossings mean better drawings? | Shape quality, stress and community separation added; still to add H&J edge-length uniformity and crossing angle | M | In progress |
 | 2.7 | Cost on hub-heavy graphs | Can neighbour-of-neighbour struts stay affordable around hubs? | Time pruned coarsening and the samplers on stars, trees, add32 | S | In progress |
-| 2.8 | Statistical power | Which conclusions survive more seeds? | Re-run key comparisons with 10+ seeds and confidence intervals | S | Not started |
+| 2.8 | Statistical power | Which conclusions survive more seeds? | Re-run key comparisons with 10+ seeds and confidence intervals | S | In progress |
 | 2.9 | Graph-adaptive strut sampling | Can the strut sampler be picked per graph and be a real speed win? | Compiled cap and round-robin samplers; pick by regime (2.2); time on hub-heavy graphs | M | Not started |
 | 2.10 | 3D layouts | Are 3D layouts worth exposing, and do they help 2D? | 3D on the real-world graphs; a 3D output format; 3D layout flattened as a 2D start | M | Not started |
 | 4.1 | Baseline comparison | How does graph-draw compare with current methods on the same graphs? | Run Graphviz sfdp, an SGD stress layout and ForceAtlas2 on the sample and real-world graphs | M | Not started |
@@ -40,14 +40,13 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
 | 5.6 | Graphviz engine | Can it sit beside neato and sfdp? | A `gvplugin` layout library over the C core, selected with `-K` | M | Not started |
 
-**What to do next (after the Benson results).**
+**What to do next (after the follow-up experiments).**
 
-1. **2.4:** test centroid 0 with ω ≈ 1.5 on the real-world graphs. It is the cheapest lead and the largest gain seen on meshes.
-2. **2.8:** re-run the two headline Benson results with 10 seeds: centroid 0, and cap sampling on community graphs. Both used 3 seeds.
-3. **2.5:** re-tune the real-world graphs with centroid 0 in the grid, scored on shape quality and stress as well as crossings.
-4. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D, which now have the tools they need.
+1. **2.2 and 1.1:** choose ω per graph. The re-tune (2.5) showed ω is the only parameter that matters, and the best value depends on the graph type: about 1.5 for meshes and for low stress, 1.9–2.8 for fewest crossings on large graphs, and 2–2.5 for trees.
+2. **A centroid-free preset:** centroid 0, strut factor 4–32, ω 1.5. Decide whether it ships as a named preset or a new default; the thesis default keeps baselines reproducible.
+3. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D.
 
-Parked: 2.3 (converging each level made drawings worse) and 4.4 (centroid 0 may make a bounded push unnecessary; revisit after 2.4). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -119,9 +118,13 @@ Two experiments follow:
 - Test centroid 0, ω ≈ 1.5 on the six real-world graphs and the leafy graphs. If it holds, it could become the default.
 - Small graphs have too few levels for ω to act; the Appendix A graphs and most diagrams (5.2) are of this kind. A fading L\_c is still needed for them.
 
+**Result (Nov 27, 2026):** centroid 0 works when ω ≥ 1.5 and the strut factor is at least 4. At the tuned settings it costs nothing, it beats the base settings on meshes on every measure, and trees need ω 2–2.5 with it. At ω 1.2 it collapses. Small graphs needed no fading force. See [`docs/followup/`](followup/README.md).
+
 ### 2.5 Wider and smarter parameter search
 
 Three tuned optima sit at the edge of their grids: add32 (ω 2.0, strut 32), fe\_ocean (strut 32, ω 2.0) and bcsstk31 (strut 32). add32's extended sweep found a plateau further out at ω 2.6–3.0. A large-graph sweep takes about 25 minutes, so an adaptive search over continuous ranges, with iterations as a fourth dimension, would cover more ground than grids. The centroid factor should now go down to 0 (2.4). Score on shape quality and stress as well as crossings, which disagree on some graphs (finan512, the 6-ary tree).
+
+**Result (Nov 27, 2026):** ω is the only parameter that matters. Above strut factor 4 the strut factor changes little, and centroid 1 and 0 converge. The tuned settings are near the crossing optimum, but on the large graphs stress is lowest at ω 1.5: bcsstk31 stress falls 46% for 4% more crossings, fe_ocean stress falls from 0.21 to 0.04 for 15% more. A tuned config should name the metric it was tuned for.
 
 ### 2.6 Quality beyond crossings
 
@@ -138,6 +141,8 @@ Two now exist. Pruned coarsening made a star 40× faster (3.1). The cap and roun
 ### 2.8 Statistical power
 
 Most comparisons used 3–5 seeds, so differences under about 10–20% are noise. The headline results (ω over strut factor; scenario 2 over scenario 1; the two iteration regimes) are far larger. The close calls should be re-run with 10 or more seeds before anything is built on them, for example strut factors along the ω plateau.
+
+**Partly done:** the Benson headline results hold with 10 seeds. Cap sampling raises community separation from 0.26 to 0.40 and from 0.21 to 0.39, and centroid 0 wins on the meshes. On crack, centroid 0 needs strut factor 4 and 100 iterations to avoid occasional folds.
 
 ### 2.9 Graph-adaptive strut sampling
 
@@ -229,7 +234,7 @@ Every workstream reuses the same test bed, so its results compare directly with 
 - **Graphs:** the synthetic sample graphs (Appendix A, Chapters 4 and 5), leafy graphs, an LFR community graph, the six real-world graphs from §4.4, and 3elt.
 - **Baselines:** the tuned configs in `samples/configs/tuned/` and the iteration-study data in `docs/iterations/`.
 - **Scoring:** exact edge crossings, shape-based quality, stress and community separation, all through the metric registry. Report more than crossings: they disagree on some graphs.
-- **Experiments:** `graph-draw-tune` for parameter sweeps; the `schedule` and `observer` hooks with `analysis/iterations.py` for per-level and per-iteration studies; `analysis/benson.py` for multi-graph, multi-metric comparisons.
+- **Experiments:** `graph-draw-tune` for parameter sweeps; the `schedule` and `observer` hooks with `analysis/iterations.py` for per-level and per-iteration studies; `analysis/benson.py` and `analysis/followup.py` for multi-graph, multi-metric comparisons with confidence intervals.
 - **Changes to the algorithm** go behind a config option, defaulting to the thesis behaviour, so baselines stay reproducible.
 - **Write-ups:** each finished workstream gets a short write-up under `docs/`, like the tuning and iteration studies.
 

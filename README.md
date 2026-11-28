@@ -182,6 +182,8 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 The most useful finding: with ω around 1.5, centroid repulsion can be switched off, and that gives the best mesh layouts seen so far.
 
+[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs.
+
 ## Research program
 
 [`docs/research-program.md`](docs/research-program.md) sets out the next steps in five pillars: future work from the thesis, leads from the tuning and iteration studies, the author's own ideas, the state of the art since 2009, and integration with diagram tools (Mermaid, Typst, LaTeX/TikZ, Graphviz).
