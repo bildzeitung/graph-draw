@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="566" viewBox="0 0 480 566" font-family="system-ui, sans-serif">
+<style>.bg{fill:#fcfcfb}.ink{fill:#1a1a19}.muted{fill:#6b6a66}.on-dark{fill:#ffffff}.best{fill:none;stroke:#1a1a19;stroke-width:3}.c0{fill:#cde2fb}.c1{fill:#b7d3f6}.c2{fill:#9ec5f4}.c3{fill:#86b6ef}.c4{fill:#6da7ec}.c5{fill:#5598e7}.c6{fill:#3987e5}.c7{fill:#2a78d6}.c8{fill:#256abf}.c9{fill:#1c5cab}.c10{fill:#184f95}.c11{fill:#104281}.c12{fill:#0d366b}@media (prefers-color-scheme: dark){.bg{fill:#1a1a19}.ink{fill:#ecebe8}.muted{fill:#a3a29e}.on-dark{fill:#1a1a19}.best{stroke:#ecebe8}.c0{fill:#0d366b}.c1{fill:#104281}.c2{fill:#184f95}.c3{fill:#1c5cab}.c4{fill:#256abf}.c5{fill:#2a78d6}.c6{fill:#3987e5}.c7{fill:#5598e7}.c8{fill:#6da7ec}.c9{fill:#86b6ef}.c10{fill:#9ec5f4}.c11{fill:#b7d3f6}.c12{fill:#cde2fb}}</style>
+<rect class="bg" width="480" height="566"/>
+<text class="ink" x="120" y="28" font-size="16" font-weight="600">powerlaw_1000: mean crossings over 3 seeds</text>
+<text class="muted" x="120" y="50" font-size="12">best: iterations 10, interlevel_scale 2, strut_factor 4, centroid_factor 1 → 82.7k</text>
+<text class="muted" x="110" y="106.0" font-size="12" text-anchor="end">2</text>
+<g><title>iterations 10, interlevel_scale 2: mean 82712.7 ± 1.46e+03 (n=3)</title><rect class="c0" x="121" y="71" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="106.0" font-size="12" text-anchor="middle">82.7k</text></g>
+<rect class="best" x="122.5" y="72.5" width="59" height="59" rx="4"/>
+<g><title>iterations 20, interlevel_scale 2: mean 86608.7 ± 772 (n=3)</title><rect class="c4" x="185" y="71" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="106.0" font-size="12" text-anchor="middle">86.6k</text></g>
+<g><title>iterations 40, interlevel_scale 2: mean 88538 ± 2.8e+03 (n=3)</title><rect class="c5" x="249" y="71" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="106.0" font-size="12" text-anchor="middle">88.5k</text></g>
+<g><title>iterations 80, interlevel_scale 2: mean 89154 ± 1.09e+03 (n=3)</title><rect class="c6" x="313" y="71" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="106.0" font-size="12" text-anchor="middle">89.2k</text></g>
+<g><title>iterations 160, interlevel_scale 2: mean 92206.3 ± 592 (n=3)</title><rect class="c9" x="377" y="71" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="106.0" font-size="12" text-anchor="middle">92.2k</text></g>
+<text class="muted" x="110" y="170.0" font-size="12" text-anchor="end">1.8</text>
+<g><title>iterations 10, interlevel_scale 1.8: mean 84014.7 ± 1.87e+03 (n=3)</title><rect class="c1" x="121" y="135" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="170.0" font-size="12" text-anchor="middle">84k</text></g>
+<g><title>iterations 20, interlevel_scale 1.8: mean 87257 ± 1.19e+03 (n=3)</title><rect class="c4" x="185" y="135" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="170.0" font-size="12" text-anchor="middle">87.3k</text></g>
+<g><title>iterations 40, interlevel_scale 1.8: mean 89237 ± 2.47e+03 (n=3)</title><rect class="c6" x="249" y="135" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="170.0" font-size="12" text-anchor="middle">89.2k</text></g>
+<g><title>iterations 80, interlevel_scale 1.8: mean 91404 ± 949 (n=3)</title><rect class="c8" x="313" y="135" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="170.0" font-size="12" text-anchor="middle">91.4k</text></g>
+<g><title>iterations 160, interlevel_scale 1.8: mean 93102.3 ± 1.15e+03 (n=3)</title><rect class="c10" x="377" y="135" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="170.0" font-size="12" text-anchor="middle">93.1k</text></g>
+<text class="muted" x="110" y="234.0" font-size="12" text-anchor="end">1.6</text>
+<g><title>iterations 10, interlevel_scale 1.6: mean 85145 ± 682 (n=3)</title><rect class="c2" x="121" y="199" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="234.0" font-size="12" text-anchor="middle">85.1k</text></g>
+<g><title>iterations 20, interlevel_scale 1.6: mean 87984 ± 1.33e+03 (n=3)</title><rect class="c5" x="185" y="199" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="234.0" font-size="12" text-anchor="middle">88k</text></g>
+<g><title>iterations 40, interlevel_scale 1.6: mean 88673.3 ± 1.15e+03 (n=3)</title><rect class="c5" x="249" y="199" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="234.0" font-size="12" text-anchor="middle">88.7k</text></g>
+<g><title>iterations 80, interlevel_scale 1.6: mean 91829 ± 1.87e+03 (n=3)</title><rect class="c8" x="313" y="199" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="234.0" font-size="12" text-anchor="middle">91.8k</text></g>
+<g><title>iterations 160, interlevel_scale 1.6: mean 93286.7 ± 1.53e+03 (n=3)</title><rect class="c10" x="377" y="199" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="234.0" font-size="12" text-anchor="middle">93.3k</text></g>
+<text class="muted" x="110" y="298.0" font-size="12" text-anchor="end">1.4</text>
+<g><title>iterations 10, interlevel_scale 1.4: mean 87203.3 ± 613 (n=3)</title><rect class="c4" x="121" y="263" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="298.0" font-size="12" text-anchor="middle">87.2k</text></g>
+<g><title>iterations 20, interlevel_scale 1.4: mean 89193.7 ± 968 (n=3)</title><rect class="c6" x="185" y="263" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="298.0" font-size="12" text-anchor="middle">89.2k</text></g>
+<g><title>iterations 40, interlevel_scale 1.4: mean 89560 ± 1.51e+03 (n=3)</title><rect class="c6" x="249" y="263" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="298.0" font-size="12" text-anchor="middle">89.6k</text></g>
+<g><title>iterations 80, interlevel_scale 1.4: mean 92844.3 ± 2.3e+03 (n=3)</title><rect class="c9" x="313" y="263" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="298.0" font-size="12" text-anchor="middle">92.8k</text></g>
+<g><title>iterations 160, interlevel_scale 1.4: mean 92935.7 ± 951 (n=3)</title><rect class="c9" x="377" y="263" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="298.0" font-size="12" text-anchor="middle">92.9k</text></g>
+<text class="muted" x="110" y="362.0" font-size="12" text-anchor="end">1.2</text>
+<g><title>iterations 10, interlevel_scale 1.2: mean 89566.3 ± 401 (n=3)</title><rect class="c6" x="121" y="327" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="362.0" font-size="12" text-anchor="middle">89.6k</text></g>
+<g><title>iterations 20, interlevel_scale 1.2: mean 92051 ± 1.53e+03 (n=3)</title><rect class="c9" x="185" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="216.0" y="362.0" font-size="12" text-anchor="middle">92.1k</text></g>
+<g><title>iterations 40, interlevel_scale 1.2: mean 92000 ± 3.34e+03 (n=3)</title><rect class="c8" x="249" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="362.0" font-size="12" text-anchor="middle">92k</text></g>
+<g><title>iterations 80, interlevel_scale 1.2: mean 93014.3 ± 2.61e+03 (n=3)</title><rect class="c9" x="313" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="362.0" font-size="12" text-anchor="middle">93k</text></g>
+<g><title>iterations 160, interlevel_scale 1.2: mean 94259.3 ± 1.79e+03 (n=3)</title><rect class="c11" x="377" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="362.0" font-size="12" text-anchor="middle">94.3k</text></g>
+<text class="muted" x="110" y="426.0" font-size="12" text-anchor="end">1</text>
+<g><title>iterations 10, interlevel_scale 1: mean 92362 ± 930 (n=3)</title><rect class="c9" x="121" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="152.0" y="426.0" font-size="12" text-anchor="middle">92.4k</text></g>
+<g><title>iterations 20, interlevel_scale 1: mean 94764 ± 1.53e+03 (n=3)</title><rect class="c11" x="185" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="216.0" y="426.0" font-size="12" text-anchor="middle">94.8k</text></g>
+<g><title>iterations 40, interlevel_scale 1: mean 93044.7 ± 1.76e+03 (n=3)</title><rect class="c9" x="249" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="426.0" font-size="12" text-anchor="middle">93k</text></g>
+<g><title>iterations 80, interlevel_scale 1: mean 94546 ± 1.54e+03 (n=3)</title><rect class="c11" x="313" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="426.0" font-size="12" text-anchor="middle">94.5k</text></g>
+<g><title>iterations 160, interlevel_scale 1: mean 95828.3 ± 2.3e+03 (n=3)</title><rect class="c12" x="377" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="426.0" font-size="12" text-anchor="middle">95.8k</text></g>
+<text class="muted" x="152.0" y="472" font-size="12" text-anchor="middle">10</text>
+<text class="muted" x="216.0" y="472" font-size="12" text-anchor="middle">20</text>
+<text class="muted" x="280.0" y="472" font-size="12" text-anchor="middle">40</text>
+<text class="muted" x="344.0" y="472" font-size="12" text-anchor="middle">80</text>
+<text class="muted" x="408.0" y="472" font-size="12" text-anchor="middle">160</text>
+<text class="ink" x="280.0" y="492" font-size="13" text-anchor="middle">iterations</text>
+<text class="ink" transform="translate(28 262.0) rotate(-90)" font-size="13" text-anchor="middle">interlevel_scale</text>
+<text class="muted" x="120" y="504" font-size="11">mean crossings</text>
+<rect class="c0" x="120" y="510" width="16" height="12" rx="2"/>
+<rect class="c1" x="138" y="510" width="16" height="12" rx="2"/>
+<rect class="c2" x="156" y="510" width="16" height="12" rx="2"/>
+<rect class="c3" x="174" y="510" width="16" height="12" rx="2"/>
+<rect class="c4" x="192" y="510" width="16" height="12" rx="2"/>
+<rect class="c5" x="210" y="510" width="16" height="12" rx="2"/>
+<rect class="c6" x="228" y="510" width="16" height="12" rx="2"/>
+<rect class="c7" x="246" y="510" width="16" height="12" rx="2"/>
+<rect class="c8" x="264" y="510" width="16" height="12" rx="2"/>
+<rect class="c9" x="282" y="510" width="16" height="12" rx="2"/>
+<rect class="c10" x="300" y="510" width="16" height="12" rx="2"/>
+<rect class="c11" x="318" y="510" width="16" height="12" rx="2"/>
+<rect class="c12" x="336" y="510" width="16" height="12" rx="2"/>
+<text class="muted" x="120" y="538" font-size="11">82.7k</text>
+<text class="muted" x="352" y="538" font-size="11" text-anchor="end">95.8k</text>
+</svg>

@@ -40,7 +40,7 @@ uv run graph-draw samples/graphs/real_world/finan512.graphml -c samples/configs/
 
 ## The iteration count matters as much as these parameters
 
-All of the above used 20 iterations per level. The Gauss-Seidel smoothing is far from converged at that point: a 30×30 grid needs about 2,000 iterations to reach the model's equilibrium. Iteration count changes results a lot. On crack, 200 iterations at the default settings reduce crossings from 102,041 to 8, and at the tuned setting 100 iterations reach 0 on one of three seeds. [`analysis/iterations.py`](../../analysis/iterations.py) studies this. Its results go in `docs/iterations/`.
+All of the above used 20 iterations per level. The Gauss-Seidel smoothing is far from converged at that point: a 30×30 grid needs about 2,000 iterations to reach the model's equilibrium. Iteration count changes results a lot. On crack, 200 iterations at the default settings reduce crossings from 102,041 to 8, and at the tuned setting 100 iterations reach 0 on one of three seeds. [`docs/iterations/`](../iterations/README.md) studies this. In short: more iterations help mesh-like graphs, especially on coarse levels, and can stand in for a larger ω. Trees and small-world graphs do best with very few.
 
 ## Caveats
 

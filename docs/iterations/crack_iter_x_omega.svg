@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="566" viewBox="0 0 480 566" font-family="system-ui, sans-serif">
+<style>.bg{fill:#fcfcfb}.ink{fill:#1a1a19}.muted{fill:#6b6a66}.on-dark{fill:#ffffff}.best{fill:none;stroke:#1a1a19;stroke-width:3}.c0{fill:#cde2fb}.c1{fill:#b7d3f6}.c2{fill:#9ec5f4}.c3{fill:#86b6ef}.c4{fill:#6da7ec}.c5{fill:#5598e7}.c6{fill:#3987e5}.c7{fill:#2a78d6}.c8{fill:#256abf}.c9{fill:#1c5cab}.c10{fill:#184f95}.c11{fill:#104281}.c12{fill:#0d366b}@media (prefers-color-scheme: dark){.bg{fill:#1a1a19}.ink{fill:#ecebe8}.muted{fill:#a3a29e}.on-dark{fill:#1a1a19}.best{stroke:#ecebe8}.c0{fill:#0d366b}.c1{fill:#104281}.c2{fill:#184f95}.c3{fill:#1c5cab}.c4{fill:#256abf}.c5{fill:#2a78d6}.c6{fill:#3987e5}.c7{fill:#5598e7}.c8{fill:#6da7ec}.c9{fill:#86b6ef}.c10{fill:#9ec5f4}.c11{fill:#b7d3f6}.c12{fill:#cde2fb}}</style>
+<rect class="bg" width="480" height="566"/>
+<text class="ink" x="120" y="28" font-size="16" font-weight="600">crack: mean crossings over 3 seeds</text>
+<text class="muted" x="120" y="50" font-size="12">best: iterations 160, interlevel_scale 1.2, strut_factor 4, centroid_factor 1 → 0</text>
+<text class="muted" x="110" y="106.0" font-size="12" text-anchor="end">2</text>
+<g><title>iterations 10, interlevel_scale 2: mean 10.6667 ± 1.15 (n=3)</title><rect class="c2" x="121" y="71" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="106.0" font-size="12" text-anchor="middle">10.7</text></g>
+<g><title>iterations 20, interlevel_scale 2: mean 10 ± 0 (n=3)</title><rect class="c2" x="185" y="71" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="106.0" font-size="12" text-anchor="middle">10</text></g>
+<g><title>iterations 40, interlevel_scale 2: mean 11 ± 1.73 (n=3)</title><rect class="c2" x="249" y="71" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="106.0" font-size="12" text-anchor="middle">11</text></g>
+<g><title>iterations 80, interlevel_scale 2: mean 10 ± 0 (n=3)</title><rect class="c2" x="313" y="71" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="106.0" font-size="12" text-anchor="middle">10</text></g>
+<g><title>iterations 160, interlevel_scale 2: mean 10 ± 0 (n=3)</title><rect class="c2" x="377" y="71" width="62" height="62" rx="4"/><text class="ink" x="408.0" y="106.0" font-size="12" text-anchor="middle">10</text></g>
+<text class="muted" x="110" y="170.0" font-size="12" text-anchor="end">1.8</text>
+<g><title>iterations 10, interlevel_scale 1.8: mean 12.3333 ± 2.08 (n=3)</title><rect class="c2" x="121" y="135" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="170.0" font-size="12" text-anchor="middle">12.3</text></g>
+<g><title>iterations 20, interlevel_scale 1.8: mean 10 ± 0 (n=3)</title><rect class="c2" x="185" y="135" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="170.0" font-size="12" text-anchor="middle">10</text></g>
+<g><title>iterations 40, interlevel_scale 1.8: mean 10 ± 0 (n=3)</title><rect class="c2" x="249" y="135" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="170.0" font-size="12" text-anchor="middle">10</text></g>
+<g><title>iterations 80, interlevel_scale 1.8: mean 12 ± 1.73 (n=3)</title><rect class="c2" x="313" y="135" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="170.0" font-size="12" text-anchor="middle">12</text></g>
+<g><title>iterations 160, interlevel_scale 1.8: mean 14 ± 1.73 (n=3)</title><rect class="c2" x="377" y="135" width="62" height="62" rx="4"/><text class="ink" x="408.0" y="170.0" font-size="12" text-anchor="middle">14</text></g>
+<text class="muted" x="110" y="234.0" font-size="12" text-anchor="end">1.6</text>
+<g><title>iterations 10, interlevel_scale 1.6: mean 15.6667 ± 5.13 (n=3)</title><rect class="c3" x="121" y="199" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="234.0" font-size="12" text-anchor="middle">15.7</text></g>
+<g><title>iterations 20, interlevel_scale 1.6: mean 11 ± 1.73 (n=3)</title><rect class="c2" x="185" y="199" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="234.0" font-size="12" text-anchor="middle">11</text></g>
+<g><title>iterations 40, interlevel_scale 1.6: mean 10 ± 0 (n=3)</title><rect class="c2" x="249" y="199" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="234.0" font-size="12" text-anchor="middle">10</text></g>
+<g><title>iterations 80, interlevel_scale 1.6: mean 10.3333 ± 2.52 (n=3)</title><rect class="c2" x="313" y="199" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="234.0" font-size="12" text-anchor="middle">10.3</text></g>
+<g><title>iterations 160, interlevel_scale 1.6: mean 6.66667 ± 1.15 (n=3)</title><rect class="c2" x="377" y="199" width="62" height="62" rx="4"/><text class="ink" x="408.0" y="234.0" font-size="12" text-anchor="middle">6.67</text></g>
+<text class="muted" x="110" y="298.0" font-size="12" text-anchor="end">1.4</text>
+<g><title>iterations 10, interlevel_scale 1.4: mean 18.3333 ± 7.77 (n=3)</title><rect class="c3" x="121" y="263" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="298.0" font-size="12" text-anchor="middle">18.3</text></g>
+<g><title>iterations 20, interlevel_scale 1.4: mean 8.33333 ± 1.53 (n=3)</title><rect class="c2" x="185" y="263" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="298.0" font-size="12" text-anchor="middle">8.33</text></g>
+<g><title>iterations 40, interlevel_scale 1.4: mean 6.33333 ± 2.89 (n=3)</title><rect class="c2" x="249" y="263" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="298.0" font-size="12" text-anchor="middle">6.33</text></g>
+<g><title>iterations 80, interlevel_scale 1.4: mean 4 ± 3.46 (n=3)</title><rect class="c1" x="313" y="263" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="298.0" font-size="12" text-anchor="middle">4</text></g>
+<g><title>iterations 160, interlevel_scale 1.4: mean 4 ± 1.73 (n=3)</title><rect class="c1" x="377" y="263" width="62" height="62" rx="4"/><text class="ink" x="408.0" y="298.0" font-size="12" text-anchor="middle">4</text></g>
+<text class="muted" x="110" y="362.0" font-size="12" text-anchor="end">1.2</text>
+<g><title>iterations 10, interlevel_scale 1.2: mean 42859.3 ± 1.84e+03 (n=3)</title><rect class="c10" x="121" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="152.0" y="362.0" font-size="12" text-anchor="middle">42.9k</text></g>
+<g><title>iterations 20, interlevel_scale 1.2: mean 16824.7 ± 2.03e+03 (n=3)</title><rect class="c9" x="185" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="216.0" y="362.0" font-size="12" text-anchor="middle">16.8k</text></g>
+<g><title>iterations 40, interlevel_scale 1.2: mean 2238.67 ± 639 (n=3)</title><rect class="c7" x="249" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="362.0" font-size="12" text-anchor="middle">2.24k</text></g>
+<g><title>iterations 80, interlevel_scale 1.2: mean 92 ± 110 (n=3)</title><rect class="c4" x="313" y="327" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="362.0" font-size="12" text-anchor="middle">92</text></g>
+<g><title>iterations 160, interlevel_scale 1.2: mean 0 ± 0 (n=3)</title><rect class="c0" x="377" y="327" width="62" height="62" rx="4"/><text class="ink" x="408.0" y="362.0" font-size="12" text-anchor="middle">0</text></g>
+<rect class="best" x="378.5" y="328.5" width="59" height="59" rx="4"/>
+<text class="muted" x="110" y="426.0" font-size="12" text-anchor="end">1</text>
+<g><title>iterations 10, interlevel_scale 1: mean 691151 ± 1.59e+04 (n=3)</title><rect class="c12" x="121" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="152.0" y="426.0" font-size="12" text-anchor="middle">691k</text></g>
+<g><title>iterations 20, interlevel_scale 1: mean 383280 ± 3.1e+03 (n=3)</title><rect class="c11" x="185" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="216.0" y="426.0" font-size="12" text-anchor="middle">383k</text></g>
+<g><title>iterations 40, interlevel_scale 1: mean 193830 ± 1.59e+03 (n=3)</title><rect class="c11" x="249" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="426.0" font-size="12" text-anchor="middle">194k</text></g>
+<g><title>iterations 80, interlevel_scale 1: mean 85893 ± 1.4e+03 (n=3)</title><rect class="c10" x="313" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="426.0" font-size="12" text-anchor="middle">85.9k</text></g>
+<g><title>iterations 160, interlevel_scale 1: mean 20640.7 ± 636 (n=3)</title><rect class="c9" x="377" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="426.0" font-size="12" text-anchor="middle">20.6k</text></g>
+<text class="muted" x="152.0" y="472" font-size="12" text-anchor="middle">10</text>
+<text class="muted" x="216.0" y="472" font-size="12" text-anchor="middle">20</text>
+<text class="muted" x="280.0" y="472" font-size="12" text-anchor="middle">40</text>
+<text class="muted" x="344.0" y="472" font-size="12" text-anchor="middle">80</text>
+<text class="muted" x="408.0" y="472" font-size="12" text-anchor="middle">160</text>
+<text class="ink" x="280.0" y="492" font-size="13" text-anchor="middle">iterations</text>
+<text class="ink" transform="translate(28 262.0) rotate(-90)" font-size="13" text-anchor="middle">interlevel_scale</text>
+<text class="muted" x="120" y="504" font-size="11">mean crossings (log scale)</text>
+<rect class="c0" x="120" y="510" width="16" height="12" rx="2"/>
+<rect class="c1" x="138" y="510" width="16" height="12" rx="2"/>
+<rect class="c2" x="156" y="510" width="16" height="12" rx="2"/>
+<rect class="c3" x="174" y="510" width="16" height="12" rx="2"/>
+<rect class="c4" x="192" y="510" width="16" height="12" rx="2"/>
+<rect class="c5" x="210" y="510" width="16" height="12" rx="2"/>
+<rect class="c6" x="228" y="510" width="16" height="12" rx="2"/>
+<rect class="c7" x="246" y="510" width="16" height="12" rx="2"/>
+<rect class="c8" x="264" y="510" width="16" height="12" rx="2"/>
+<rect class="c9" x="282" y="510" width="16" height="12" rx="2"/>
+<rect class="c10" x="300" y="510" width="16" height="12" rx="2"/>
+<rect class="c11" x="318" y="510" width="16" height="12" rx="2"/>
+<rect class="c12" x="336" y="510" width="16" height="12" rx="2"/>
+<text class="muted" x="120" y="538" font-size="11">0</text>
+<text class="muted" x="352" y="538" font-size="11" text-anchor="end">691k</text>
+</svg>
