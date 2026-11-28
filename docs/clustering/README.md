@@ -91,7 +91,7 @@ There are two small losses. Sierpinski goes from 22 to 28 crossings, which is wi
 
 1. **Strut factor 32 is now the default** (it was 4). It's better on clusters and slightly better or equal almost everywhere else. The `thesis` preset keeps 2.
 2. **For community graphs, recommend `strut_sampling = "cap"` and 3D.** The cap sampler stays opt-in, because at α = 1 it hurts meshes ([Benson study](../benson/README.md)).
-3. **Still open:** a global repulsion term for nearly disjoint communities, where Fruchterman–Reingold remains slightly ahead. The sampled long-range terms of 4.5 are a natural fit.
+3. **Since closed:** a global repulsion term for nearly disjoint communities, where Fruchterman–Reingold remained slightly ahead. The sampled long-range struts of 4.5 add it, and with them the layout beats Fruchterman–Reingold on every community graph ([`docs/longrange/`](../longrange/README.md)).
 
 ## Reproducing
 

@@ -1,0 +1,5 @@
+graph all cap1 cap1_lr4 cap1_s64_w16 cap1_s256_w64
+bcsstk33 5.1 3.0 3.5 3.7 4.4
+bcsstk31 9.6 6.5 7.5 7.9 11.2
+finan512 8.7 4.4 6.1 7.6 14.2
+fe_ocean 11.7 8.5 10.9 13.3 27.7

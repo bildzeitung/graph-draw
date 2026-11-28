@@ -16,7 +16,7 @@ To install the commands outside the project:
 uv tool install '.[fast]'
 ```
 
-The `fast` extra adds [Numba](https://numba.pydata.org/), which runs the edge-crossing metrics in parallel and compiles the strut samplers. Without it they fall back to slower NumPy and Python implementations with the same results. `uv sync` installs Numba as a development dependency.
+The `fast` extra adds [Numba](https://numba.pydata.org/), which runs the edge-crossing metrics in parallel and compiles the strut samplers and long-range struts. Without it they fall back to slower NumPy and Python implementations with the same results. `uv sync` installs Numba as a development dependency.
 
 ## Usage
 
@@ -81,6 +81,10 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `strut_sampling` | Neighbour-of-neighbour struts: `"all"` (thesis), or Benson's sparsifiers `"cap"` (best for clustered graphs) and `"round_robin"` (best for meshes); see [`docs/benson/`](docs/benson/README.md) | `"all"` | `"all"` |
 | `strut_alpha` | Sparsifiers keep about max(1, α·degree) struts per vertex | 1.0 | 1.0 |
 | `tolerance` | > 0 stops a level's iterations once mean movement < tolerance × strut length (`iterations` becomes a maximum). Tested and found unhelpful | 0 | 0 |
+| `long_range_samples` | Sampled long-range struts: random partners per vertex per iteration, each braced at (graph distance / 2) × the neighbour-of-neighbour strut length. 0 turns them off. For community graphs use 256 with `long_range_weight = 64` and cap sampling; see [`docs/longrange/`](docs/longrange/README.md) | 0 | 0 |
+| `long_range_weight` | Weight of each long-range strut | 1.0 | 1.0 |
+| `long_range_mode` | `"push"`: a long-range strut only pushes (a repulsion); `"spring"`: it also pulls | `"push"` | `"push"` |
+| `long_range_pivots` | Pivots for estimating graph distances on levels above 2,000 vertices | 16 | 16 |
 | `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 | 1, 1, 1 |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random | random |
 
@@ -151,6 +155,7 @@ src/graph_draw/
     multiscale.py         multi-scale driver, interlevel scale factor (§3.8-3.9, Alg. 5)
     graph_ops.py          sparse adjacency, neighbour-of-neighbour pairs
     struts.py             strut samplers (Benson); _struts_numba.py compiles them
+    longrange.py          sampled long-range struts; _longrange_numba.py compiles them
   metrics/                layout-quality metrics
     registry.py           register_metric, evaluate, MetricResult
     crossings.py          exact, CGAL-style and sampled crossing counts
@@ -198,7 +203,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 The most useful finding: with ω around 1.5, centroid repulsion can be switched off, and that gives the best mesh layouts seen so far.
 
-[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs. [`docs/omega/`](docs/omega/README.md) finds a rule for choosing ω per graph: keep ω 1.5, but raise it on coarsening levels where pruning collapsed leaves (`interlevel_mode = "excess"`). It is identical on graphs without leaves, cuts crossings 2–40× on trees, and is now the default. [`docs/clustering/`](docs/clustering/README.md) reproduces thesis Fig. 6.1: the layout separates clusters far better than Fruchterman–Reingold, and with strut factor 32, cap sampling and 3D it also separates sparse LFR communities. Strut factor 32 is now the default. [`docs/sampling3d/`](docs/sampling3d/README.md) compiles the strut samplers, which makes sampling a real speed-up (finan512 13.1 s → 5.8 s), but finds no graph statistic that picks a sampler: keep all struts, and use `strut_sampling = "cap"` for community graphs. 3D layouts are better on almost every graph that isn't a flat mesh (bcsstk33 kNN quality 0.19 → 0.87), so the CLI now writes them, with an interactive viewer. A 3D start doesn't improve a 2D layout.
+[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs. [`docs/omega/`](docs/omega/README.md) finds a rule for choosing ω per graph: keep ω 1.5, but raise it on coarsening levels where pruning collapsed leaves (`interlevel_mode = "excess"`). It is identical on graphs without leaves, cuts crossings 2–40× on trees, and is now the default. [`docs/clustering/`](docs/clustering/README.md) reproduces thesis Fig. 6.1: the layout separates clusters far better than Fruchterman–Reingold, and with strut factor 32, cap sampling and 3D it also separates sparse LFR communities. Strut factor 32 is now the default. [`docs/sampling3d/`](docs/sampling3d/README.md) compiles the strut samplers, which makes sampling a real speed-up (finan512 13.1 s → 5.8 s), but finds no graph statistic that picks a sampler: keep all struts, and use `strut_sampling = "cap"` for community graphs. 3D layouts are better on almost every graph that isn't a flat mesh (bcsstk33 kNN quality 0.19 → 0.87), so the CLI now writes them, with an interactive viewer. A 3D start doesn't improve a 2D layout. [`docs/longrange/`](docs/longrange/README.md) adds sampled long-range struts, the global repulsion the model lacked. With cap sampling they separate LFR communities almost perfectly (separation 0.95 at mixing 0.15 in 2D, 0.99 in 3D, against 0.37 for Fruchterman–Reingold), but they hurt large meshes, so they are off by default.
 
 ## Research program
 

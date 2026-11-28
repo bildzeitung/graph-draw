@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import spsolve_triangular
 
 from .graph_ops import COINCIDENT, adjacency_matrix, neighbour_of_neighbour_pairs, unit_vectors
+
+if TYPE_CHECKING:
+    from .longrange import LongRange
 
 
 def strut_endpoints(
@@ -51,6 +55,7 @@ def smooth(
     nn_pairs: np.ndarray | None = None,
     tolerance: float = 0.0,
     weights: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    long_range: LongRange | None = None,
 ) -> np.ndarray:
     """Run up to ``iterations`` smoothing iterations on a layout and return the new positions.
 
@@ -71,6 +76,9 @@ def smooth(
     them, as in the thesis). With ``tolerance`` > 0, iterations stop early once
     the mean vertex movement in an iteration falls below ``tolerance`` edge strut
     lengths, so ``iterations`` becomes a maximum (thesis §6.1).
+
+    ``long_range`` adds sampled long-range struts (4.5): each iteration they join
+    the strut end points on the right-hand side and their weight joins deg_H.
 
     ``on_iteration(i, pos)`` is called after each iteration (i = 1..iterations)
     with the current positions, for convergence studies. It must not modify pos.
@@ -93,6 +101,9 @@ def smooth(
     # Gauss-Seidel splits it into (D_H - alpha A_lower) and -alpha A_upper.
     lower = (sp.diags(deg_h) - alpha * sp.tril(a, k=-1)).tocsr()
     upper = (alpha * sp.triu(a, k=1)).tocsr()
+    lower.sort_indices()
+    # Row i of the lower triangle ends with its diagonal entry (deg_H > 0, so it is stored).
+    diagonal = lower.indptr[1:] - 1
 
     pos = pos.copy()
     for it in range(iterations):
@@ -113,7 +124,13 @@ def smooth(
             for k in range(pos.shape[1]):
                 b[:, k] = np.bincount(idx, weights=val[:, k], minlength=n)
         b += centroid_vertices(pos, centroid_len, rng, scale=edge_strut)
-        new = spsolve_triangular(lower, b + upper @ pos, lower=True)
+        system = lower
+        if long_range is not None:
+            far, weight = long_range.terms(pos, nn_strut, rng)
+            b += far
+            system = lower.copy()
+            system.data[diagonal] += weight  # only deg_H changes
+        new = spsolve_triangular(system, b + upper @ pos, lower=True)
         moved = float(np.linalg.norm(new - pos, axis=1).mean()) / edge_strut
         pos = new
         if on_iteration is not None:

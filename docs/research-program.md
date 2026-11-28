@@ -31,7 +31,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.2 | Standard benchmarks and metrics | Are results here comparable with the literature? | Stress and neighbourhood preservation added; adopt benchmark sets from Di Bartolomeo et al. | M | In progress |
 | 4.3 | Stress-based refinement | Does an SGD stress pass at the finest level improve drawings? | Finest-level SGD refinement against current smoothing, scored on crossings and stress | M | Not started |
 | 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Parked |
-| 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Not started |
+| 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Done |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Not started |
@@ -40,11 +40,9 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
 | 5.6 | Graphviz engine | Can it sit beside neato and sfdp? | A `gvplugin` layout library over the C core, selected with `-K` | M | Not started |
 
-**What to do next (after the follow-up experiments).**
+**What to do next.** The planned follow-up experiments are all done, so the next choice is open. Pillar 3 has room for your own ideas. The baseline comparison (4.1) is the obvious next experiment now that communities and 3D work.
 
-1. **4.5:** sampled long-range repulsion, the remaining gap to Fruchterman–Reingold on nearly disjoint communities.
-
-Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). 2.9 and 2.10 are done: compiled samplers, but no rule to pick one; 3D is better on most graphs and the CLI writes it ([`docs/sampling3d/`](sampling3d/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). 2.9 and 2.10 are done: compiled samplers, but no rule to pick one; 3D is better on most graphs and the CLI writes it ([`docs/sampling3d/`](sampling3d/README.md)). 4.5 is done: sampled long-range struts close the clustering gap to Fruchterman–Reingold, as an option ([`docs/longrange/`](longrange/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -142,7 +140,7 @@ Neighbour-of-neighbour struts grow with the sum of squared degrees. A 300-leaf s
 
 Two now exist. Pruned coarsening made a star 40× faster (3.1). The cap and round-robin samplers (3.2) keep 12–50% of struts, but they are pure Python and slower than the sparse product they replace. A compiled sampler is 2.9.
 
-**Update (Nov 28, 2026):** the samplers are compiled (2.9). Cap sampling now cuts finan512 from 13.1 s to 5.8 s, and bcsstk33 from 4.8 s to 2.9 s.
+**Update (Nov 28, 2026):** the samplers are compiled (2.9). Cap sampling now cuts finan512 from 13.1 s to 5.8 s, and bcsstk33 from 4.8 s to 2.9 s. Sampled long-range struts (4.5) make up for the struts the cap drops: cap + long-range beats all struts on hub-heavy graphs.
 
 ### 2.8 Statistical power
 
@@ -213,6 +211,15 @@ Three things changed. Stress minimisation became the quality reference and got f
 **Evaluation practice.** [Di Bartolomeo et al.](https://vis.khoury.northeastern.edu/pubs/DiBartolomeo2024EvaluatingGraphLayout) (Computer Graphics Forum, 2024) reviewed 206 layout-algorithm papers and found a "Wild West" of benchmark datasets, metrics and reporting. They published a browsable collection of the benchmark sets those papers used. Adopting those sets and common metrics (stress, neighbourhood preservation, crossings, crossing angle) would make results here comparable with the literature.
 
 The method descriptions come from abstracts and secondary summaries; the papers should be read before relying on their numbers.
+
+### 4.5 Sampling for scale
+
+**Result (Nov 28, 2026):** sampled long-range struts are now an option (`long_range_samples`). Each iteration, every vertex draws random partners. A partner at graph distance d ≥ 3 gets a push-only strut of (d / 2) × the neighbour-of-neighbour strut length, with distances estimated from 16 pivots on large levels.
+- **Communities:** with cap sampling and a strong setting (256 samples, weight 64), LFR community separation is 0.95 at mixing 0.15 in 2D and 0.99 in 3D, against 0.53 and 0.83 before and 0.37 for Fruchterman–Reingold. Push-only struts beat springs (0.95 against 0.61).
+- **Hubs:** with cap sampling, long-range struts repair what dropping a hub's struts costs trees and meshes. Together they beat all struts on hub-heavy graphs (add32 crossings 12.4k → 9.3k), and run faster.
+- **Not a default:** strong settings hurt large meshes (fe_ocean crossings 2.8 M → 7.5 M) and slow large layouts.
+
+See [`docs/longrange/`](longrange/README.md).
 
 ## Pillar 5: plugging the algorithm into diagram tools
 

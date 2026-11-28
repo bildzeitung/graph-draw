@@ -12,6 +12,7 @@ from ..config import LayoutConfig
 from .coarsening import Level, build_hierarchy
 from .graph_ops import adjacency_matrix
 from .interpolation import interpolate
+from .longrange import LongRange
 from .smoothing import smooth
 from .struts import choose_struts
 
@@ -192,6 +193,17 @@ def layout_connected(
         iterations = schedule(k, top, level) if schedule else cfg.iterations
         watch = (lambda i, p, k=k, level=level: observer(k, level, i, p)) if observer else None
         struts = choose_struts(level.n, level.edges, cfg.strut_sampling, cfg.strut_alpha, rng)
+        far = None
+        if cfg.long_range_samples > 0 and level.n > 3:
+            far = LongRange(
+                level.n,
+                level.edges,
+                cfg.long_range_samples,
+                cfg.long_range_weight,
+                cfg.long_range_mode,
+                cfg.long_range_pivots,
+                rng,
+            )
         pos = smooth(
             pos,
             level.edges,
@@ -204,6 +216,7 @@ def layout_connected(
             nn_pairs=struts,
             tolerance=cfg.tolerance,
             weights=(cfg.elastic_weight, cfg.edge_strut_weight, cfg.strut_weight),
+            long_range=far,
         )
         done += level.n
         if on_work:

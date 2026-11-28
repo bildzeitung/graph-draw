@@ -12,6 +12,7 @@ from typing import Any
 COARSENING_SCHEMES = ("walshaw", "pruned")
 INTERLEVEL_MODES = ("fixed", "vertices", "diameter", "excess")
 SAMPLING_SCHEMES = ("all", "cap", "round_robin")
+LONG_RANGE_MODES = ("push", "spring")
 
 
 @dataclass
@@ -62,6 +63,15 @@ class LayoutConfig:
     elastic_weight: float = 1.0
     edge_strut_weight: float = 1.0
     strut_weight: float = 1.0
+    # Sampled long-range struts (docs/longrange/): each iteration every vertex draws this many
+    # random partners; one at graph distance d >= 3 gets a strut of d / 2 x the
+    # neighbour-of-neighbour strut length. 0 turns them off.
+    long_range_samples: int = 0
+    long_range_weight: float = 1.0
+    # "push": the strut only pushes (a repulsion); "spring": it also pulls (sampled stress).
+    long_range_mode: str = "push"
+    # Pivots for estimating graph distances on levels above 2000 vertices.
+    long_range_pivots: int = 16
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -80,7 +90,20 @@ class LayoutConfig:
             raise ValueError("layout.seed must be >= 0")
         if self.strut_sampling not in SAMPLING_SCHEMES:
             raise ValueError(f"layout.strut_sampling must be one of {', '.join(SAMPLING_SCHEMES)}")
-        for name in ("strut_alpha", "tolerance", "elastic_weight", "edge_strut_weight", "strut_weight"):
+        if self.long_range_samples < 0:
+            raise ValueError("layout.long_range_samples must be >= 0")
+        if self.long_range_pivots < 1:
+            raise ValueError("layout.long_range_pivots must be >= 1")
+        if self.long_range_mode not in LONG_RANGE_MODES:
+            raise ValueError(f"layout.long_range_mode must be one of {', '.join(LONG_RANGE_MODES)}")
+        for name in (
+            "strut_alpha",
+            "tolerance",
+            "elastic_weight",
+            "edge_strut_weight",
+            "strut_weight",
+            "long_range_weight",
+        ):
             if getattr(self, name) < 0:
                 raise ValueError(f"layout.{name} must be >= 0")
         if self.interlevel_mode not in INTERLEVEL_MODES:
@@ -112,6 +135,10 @@ PRESETS: dict[str, dict[str, Any]] = {
         "elastic_weight": 1.0,
         "edge_strut_weight": 1.0,
         "strut_weight": 1.0,
+        "long_range_samples": 0,
+        "long_range_weight": 1.0,
+        "long_range_mode": "push",
+        "long_range_pivots": 16,
     },
 }
 
@@ -281,6 +308,10 @@ tolerance = 0.0            # > 0: stop a level early once mean movement < tolera
 elastic_weight = 1.0       # weights of edge elastics, edge struts and neighbour-of-neighbour struts
 edge_strut_weight = 1.0
 strut_weight = 1.0
+long_range_samples = 0     # > 0: random long-range struts per vertex per iteration (repulsion)
+long_range_weight = 1.0
+long_range_mode = "push"   # or "spring": also pull pairs drawn too far apart
+long_range_pivots = 16     # pivots for estimating graph distances on large levels
 # seed = 42                # set for reproducible layouts
 
 [render]
