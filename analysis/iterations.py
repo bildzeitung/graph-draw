@@ -43,7 +43,7 @@ from rich.progress import (
     TimeElapsedColumn,
 )
 
-from graph_draw import LayoutConfig, load_graphml
+from graph_draw import layout_preset, load_graphml
 from graph_draw.algorithm import layout_connected
 from graph_draw.algorithm.coarsening import Level, build_hierarchy
 from graph_draw.metrics import count_crossings
@@ -109,7 +109,8 @@ def run_task(path: str, task: Task) -> list[dict[str, Any]]:
     g = load_graphml(path)
     n, edges = _edges(g)
     setting = SETTINGS[task.setting]
-    cfg = LayoutConfig(
+    cfg = layout_preset(
+        "thesis",
         seed=task.seed,
         iterations=task.coarse_iterations,
         strut_factor=setting["strut_factor"],

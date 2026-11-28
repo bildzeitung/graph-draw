@@ -2,6 +2,8 @@
 
 Research program items 1.3 (alternative coarsening) and 3.1 (pruned Walshaw coarsening). The idea: collapse leaves into their neighbours before matching, because graphs with many leaves coarsen badly under Walshaw's pairwise matching.
 
+*Note (Nov 2026): the defaults have since changed to the centroid-free setting. "Default settings" here means the thesis defaults (strut 2, centroid 2, ω 1, Walshaw coarsening), now available as the `thesis` preset; the scripts below use it, so results reproduce.*
+
 **Result:** pruning makes leaf-heavy graphs coarsen in a handful of levels instead of dozens. It draws trees as trees instead of stretched lines, and it never refuses a strong ω because of hierarchy depth. On the power-law tree it cuts crossings 5.3× and runs 6× faster. On graphs without leaves it changes nothing.
 
 ![Walshaw (left) and pruned coarsening (right) on four trees, each at its best setting](pruned_vs_walshaw.png)
@@ -57,5 +59,5 @@ Best is the lowest mean over the five settings.
 uv run python samples/generate.py                   # includes the leafy graphs
 uv run python analysis/coarsening.py compare        # results.csv, about 30 s on 24 cores
 uv run python analysis/coarsening.py picture        # pruned_vs_walshaw.png
-uv run graph-draw-tune samples/graphs/ba_tree_1000.graphml -p coarsening=walshaw,pruned -p interlevel_scale=1.5,2.0
+uv run graph-draw-tune samples/graphs/ba_tree_1000.graphml --preset thesis -p coarsening=walshaw,pruned -p interlevel_scale=1.5,2.0
 ```

@@ -66,6 +66,14 @@ def main(
             "-o", "--output", help="Output SVG file (default: input name with .svg; '-' for stdout)."
         ),
     ] = None,
+    preset: Annotated[
+        str | None,
+        typer.Option(
+            "--preset",
+            help="Start [layout] from a preset: 'default' or 'thesis' (the thesis defaults). "
+            "Overrides the config file's preset key.",
+        ),
+    ] = None,
     seed: Annotated[
         int | None, typer.Option("--seed", min=0, help="Random seed (overrides layout.seed).")
     ] = None,
@@ -104,7 +112,7 @@ def main(
         except KeyError as exc:
             fail(PROG, exc.args[0], 2)
     try:
-        cfg = load_config(config)
+        cfg = load_config(config, preset)
     except (OSError, ValueError) as exc:
         fail(PROG, f"config error: {exc}", 2)
     if seed is not None:

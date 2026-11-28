@@ -2,6 +2,8 @@
 
 A Chapter 5-style parameter study, run on the six real-world graphs from §4.4 (fetched with `samples/download_real_world.py`). It answers whether `graph-draw` can match the edge-crossing results of thesis Table 4.2, and with which settings.
 
+*Note (Nov 2026): the defaults have since changed to the centroid-free setting. "Default settings" here means the thesis defaults (strut 2, centroid 2, ω 1, Walshaw coarsening), now available as the `thesis` preset; the scripts below use it, so results reproduce.*
+
 ## Method
 
 Each graph was swept with `graph-draw-tune` in the two scenarios §3.9 recommends, scored by the exact edge-crossing count (`crossings`). Every run used 20 smoothing iterations per level, as in Chapter 5.
@@ -63,9 +65,9 @@ Heatmaps: crack [1](crack_scenario1.svg) [2](crack_scenario2.svg) · add32 [1](a
 ```bash
 uv run python samples/download_real_world.py
 G=samples/graphs/real_world/crack.graphml
-uv run graph-draw-tune $G --seeds 5 -p strut_factor=1,2,4,8,16,32 -p centroid_factor=1,2,4,8,16,32 \
+uv run graph-draw-tune $G --preset thesis --seeds 5 -p strut_factor=1,2,4,8,16,32 -p centroid_factor=1,2,4,8,16,32 \
     --csv crack_scenario1.csv --best crack_scenario1.toml --heatmap crack_scenario1.svg
-uv run graph-draw-tune $G --seeds 5 -p strut_factor=1,2,4,8,16,32 -p interlevel_scale=1.0:2.0:0.1 \
+uv run graph-draw-tune $G --preset thesis --seeds 5 -p strut_factor=1,2,4,8,16,32 -p interlevel_scale=1.0:2.0:0.1 \
     -p centroid_factor=1 --csv crack_scenario2.csv --best crack_scenario2.toml --heatmap crack_scenario2.svg
 ```
 

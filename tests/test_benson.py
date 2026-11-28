@@ -97,7 +97,7 @@ def test_local_kamada_kawai_weights_straighten_a_path():
     assert np.linalg.norm(out[0] - out[2]) == pytest.approx(2.0, abs=1e-3)
 
 
-def test_defaults_are_the_thesis_model():
+def test_default_sampling_and_weights_are_the_thesis_model():
     _, _, g = _graph()
     base = layout_graph(g, LayoutConfig(seed=3)).positions
     explicit = layout_graph(

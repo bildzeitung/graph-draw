@@ -73,12 +73,13 @@ def render(graph: str, options: dict[str, Any], dense: bool) -> tuple[bytes, int
         pass
     import cairosvg
 
-    from graph_draw import LayoutConfig, RenderConfig, layout_graph, load_graphml, render_svg
+    from graph_draw import RenderConfig, layout_graph, layout_preset, load_graphml, render_svg
     from graph_draw.metrics import count_crossings
 
     g = load_graphml(GRAPHS / f"{graph}.graphml")
     t0 = time.perf_counter()
-    drawing = layout_graph(g, LayoutConfig(seed=0, **options))
+    # "default settings" in the gallery are the thesis defaults.
+    drawing = layout_graph(g, layout_preset("thesis", seed=0, **options))
     seconds = time.perf_counter() - t0
     crossings = count_crossings(drawing.positions, drawing.edges)
     rc = RenderConfig(

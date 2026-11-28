@@ -181,6 +181,8 @@ def test_cli_rejects_unsupported_graph(tmp_path, invoke):
 def test_cli_extreme_interlevel_scale_is_a_clean_error(tmp_path, invoke):
     path = tmp_path / "star.graphml"
     nx.write_graphml(nx.star_graph(300), path)
-    result = invoke(app, path, "-q", "-j", 1, "--seeds", 1, "-p", "interlevel_scale=2", "-p", "iterations=0")
+    grid = ["-p", "interlevel_scale=2", "-p", "iterations=0", "-p", "coarsening=walshaw"]
+    args = ["-q", "-j", 1, "--seeds", 1, *grid]
+    result = invoke(app, path, *args)
     assert result.exit_code == 1
     assert "interlevel_scale" in result.stderr

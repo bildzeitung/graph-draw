@@ -52,10 +52,11 @@ PICTURE_GRAPHS = {
 
 
 def _config(setting: str, scheme: str, seed: int) -> Any:
-    from graph_draw import LayoutConfig
+    from graph_draw import layout_preset
 
     s = SETTINGS[setting]
-    return LayoutConfig(
+    return layout_preset(
+        "thesis",
         seed=seed,
         coarsening=scheme,
         strut_factor=s["strut_factor"],

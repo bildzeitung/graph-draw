@@ -438,6 +438,14 @@ def main(
             help="Parameter to sweep: comma-separated values or start:stop:step. Repeatable.",
         ),
     ] = None,
+    preset: Annotated[
+        str | None,
+        typer.Option(
+            "--preset",
+            help="Start [layout] from a preset: 'default' or 'thesis' (the thesis defaults). "
+            "Overrides the config file's preset key.",
+        ),
+    ] = None,
     seeds: Annotated[int, typer.Option("--seeds", min=1, help="Seeds per combination.")] = 5,
     seed_start: Annotated[int, typer.Option("--seed-start", min=0, help="First seed.")] = 0,
     metric_name: Annotated[str, typer.Option("--metric", help="Metric to optimise.")] = "crossings",
@@ -463,7 +471,7 @@ def main(
     quiet: Annotated[bool, typer.Option("-q", "--quiet", help="No progress output.")] = False,
 ) -> None:
     try:
-        cfg = load_config(config)
+        cfg = load_config(config, preset)
         pairs = [parse_param(s) for s in param] if param else list(DEFAULT_GRID.items())
         repeated = sorted({n for n, _ in pairs if [m for m, _ in pairs].count(n) > 1})
         if repeated:

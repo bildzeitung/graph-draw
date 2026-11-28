@@ -2,6 +2,8 @@
 
 The tuning study ([`../tuning/`](../tuning/README.md)) fixed the smoothing at 20 Gauss-Seidel iterations per level, as Chapter 5 does. This study asks how much that choice matters, how it interacts with the other parameters, and whether anything observable could choose it.
 
+*Note (Nov 2026): the defaults have since changed to the centroid-free setting. "Default settings" here means the thesis defaults (strut 2, centroid 2, ω 1, Walshaw coarsening), now available as the `thesis` preset; the scripts below use it, so results reproduce.*
+
 All results are mean exact edge-crossing counts over 3 seeds. They were produced with [`analysis/iterations.py`](../../analysis/iterations.py) and `graph-draw-tune`. Two settings were used throughout:
 - **default:** strut 2, centroid 2, ω 1
 - **scenario 2:** strut 4, centroid 1, ω 1.5, a representative setting from the real-world tuning
@@ -107,7 +109,7 @@ GRAPHS="$G/hexagon_294.graphml $G/grid50_edges_removed_00.graphml $G/grid50_edge
   $G/spider_a.graphml $G/real_world/crack.graphml $G/real_world/add32.graphml"
 uv run python analysis/iterations.py trace $GRAPHS --seeds 3 --max-iterations 640 --out docs/iterations
 uv run python analysis/iterations.py split $GRAPHS --seeds 3 --coarse 5,20,80 --fine 5,20,80,320 --out docs/iterations
-uv run graph-draw-tune $G/real_world/crack.graphml --seeds 3 -p iterations=10,20,40,80,160 \
+uv run graph-draw-tune $G/real_world/crack.graphml --preset thesis --seeds 3 -p iterations=10,20,40,80,160 \
   -p interlevel_scale=1.0:2.0:0.2 -p strut_factor=4 -p centroid_factor=1 \
   --csv docs/iterations/crack_iter_x_omega.csv --heatmap docs/iterations/crack_iter_x_omega.svg
 ```

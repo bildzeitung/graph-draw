@@ -1,5 +1,6 @@
 # For graphs with thousands of vertices: hide node markers, thin edges.
 [layout]
+preset = "thesis"
 seed = 1
 
 [render]

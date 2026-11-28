@@ -90,8 +90,7 @@ Grid on the six real-world graphs, 2 seeds: centroid {0, 1} × ω {1.2, 1.5, 1.9
 
 ## What this changes
 
-1. **A centroid-free preset is justified:** centroid 0, strut factor 4 to 32, and ω 1.5. That's 100 iterations on meshes and 20 on large graphs. Trees want ω 2–2.5.
-   - It isn't the default yet. The default should stay the thesis model so baselines reproduce, and the right ω still depends on the graph.
+1. **The centroid-free setting is now the default:** strut factor 4, centroid 0, ω 1.5 and pruned coarsening. Pruned coarsening keeps trees and stars to a few levels, where ω 1.5 would otherwise be refused. The thesis defaults remain available as the `thesis` preset, and the analysis scripts use it, so every result here reproduces. Meshes do better with 100 iterations and trees with ω 2–2.5.
 2. **ω per graph is the real open problem.** This makes regime detection (2.2) and the adaptive interlevel scale (1.1) the next priorities.
 3. **Report both crossings and stress.** On the large graphs they rank settings differently, so a single "tuned" config per graph should name its metric.
 

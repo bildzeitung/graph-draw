@@ -79,14 +79,15 @@ def measure(run: Run) -> dict[str, Any]:
     import networkx as nx
     import numpy as np
 
-    from graph_draw import LayoutConfig, LayoutError, layout_graph, load_graphml
+    from graph_draw import LayoutError, layout_graph, layout_preset, load_graphml
     from graph_draw.algorithm.struts import choose_struts
     from graph_draw.metrics import community_separation, count_crossings, shape_quality, stress
 
     g = load_graphml(graph_path(run.graph))
     options = dict(run.options)
     row: dict[str, Any] = {"graph": run.graph, "label": run.label, "seed": run.seed, **options}
-    cfg = LayoutConfig(seed=run.seed, **{k: v for k, v in options.items() if k != "dimensions"})
+    # These experiments ran on the thesis defaults; unspecified settings stay at those values.
+    cfg = layout_preset("thesis", seed=run.seed, **{k: v for k, v in options.items() if k != "dimensions"})
     t0 = time.perf_counter()
     try:
         d = layout_graph(g, cfg, dimensions=int(options.get("dimensions", 2)))
@@ -377,7 +378,7 @@ def render_panels(
     import numpy as np
     from PIL import Image, ImageDraw, ImageFont
 
-    from graph_draw import LayoutConfig, layout_graph, load_graphml
+    from graph_draw import layout_graph, layout_preset, load_graphml
     from graph_draw.metrics import community_separation, count_crossings, shape_quality
 
     try:
@@ -392,7 +393,7 @@ def render_panels(
     for k, (graph, caption, options) in enumerate(panels):
         g = load_graphml(graph_path(graph))
         dims = int(options.get("dimensions", 2))
-        cfg = LayoutConfig(seed=0, **{key: v for key, v in options.items() if key != "dimensions"})
+        cfg = layout_preset("thesis", seed=0, **{key: v for key, v in options.items() if key != "dimensions"})
         d = layout_graph(g, cfg, dimensions=dims)
         comm = nx.get_node_attributes(g, "community")
         colours = None

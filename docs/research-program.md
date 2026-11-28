@@ -43,10 +43,9 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 **What to do next (after the follow-up experiments).**
 
 1. **2.2 and 1.1:** choose ω per graph. The re-tune (2.5) showed ω is the only parameter that matters, and the best value depends on the graph type: about 1.5 for meshes and for low stress, 1.9–2.8 for fewest crossings on large graphs, and 2–2.5 for trees.
-2. **A centroid-free preset:** centroid 0, strut factor 4–32, ω 1.5. Decide whether it ships as a named preset or a new default; the thesis default keeps baselines reproducible.
-3. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D.
+2. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D.
 
-Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (strut factor 4, centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 

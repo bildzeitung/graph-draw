@@ -2,6 +2,8 @@
 
 Four emails from Dr. Maurice Benson (professor emeritus, Lakehead University, and the thesis supervisor) describe extensions to the thesis algorithm. Each idea is now implemented as an option (defaults unchanged, so existing layouts are bit-identical) and tested along the axes the emails name. The experiments are in [`analysis/benson.py`](../../analysis/benson.py), and every run is in the CSVs here. Each result is a mean over 3 seeds.
 
+*Note (Nov 2026): the defaults have since changed to the centroid-free setting. "Default settings" here means the thesis defaults (strut 2, centroid 2, ω 1, Walshaw coarsening), now available as the `thesis` preset; the scripts below use it, so results reproduce.*
+
 | Email | Idea | Option | Verdict |
 |---|---|---|---|
 | 00, Mar 2019 | Drop most repulsion struts: cap each vertex at max(1, α·degree) | `strut_sampling = "cap"`, `strut_alpha` | **Keep for clustered graphs.** Community separation nearly doubles with 20% of the struts; meshes need α ≥ 2 |

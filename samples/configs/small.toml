@@ -2,6 +2,7 @@
 # No centroid repulsion (L_c = 0), which gives the stable shapes Appendix A
 # describes: the three-vertex path straightens, the triangle is equilateral.
 [layout]
+preset = "thesis"
 centroid_factor = 0.0
 seed = 1
 

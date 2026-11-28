@@ -15,7 +15,7 @@ Typical use::
 from importlib.metadata import PackageNotFoundError, version
 
 from .algorithm import LayoutError
-from .config import Config, LayoutConfig, RenderConfig, load_config
+from .config import PRESETS, Config, LayoutConfig, RenderConfig, layout_preset, load_config
 from .graph import LaidOutGraph, UnsupportedGraphError, check_supported, layout_graph, load_graphml
 from .svg import render_svg
 
@@ -25,6 +25,7 @@ except PackageNotFoundError:  # running from a source tree without installing
     __version__ = "0.0.0"
 
 __all__ = [
+    "PRESETS",
     "Config",
     "LaidOutGraph",
     "LayoutConfig",
@@ -34,6 +35,7 @@ __all__ = [
     "__version__",
     "check_supported",
     "layout_graph",
+    "layout_preset",
     "load_config",
     "load_graphml",
     "render_svg",

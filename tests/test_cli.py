@@ -117,8 +117,24 @@ def test_extreme_interlevel_scale_is_a_clean_error(tmp_path, invoke):
     src = tmp_path / "star.graphml"
     nx.write_graphml(nx.star_graph(300), src)
     cfg = tmp_path / "c.toml"
-    cfg.write_text("[layout]\ninterlevel_scale = 2.0\niterations = 0\n")
+    cfg.write_text('[layout]\ncoarsening = "walshaw"\ninterlevel_scale = 2.0\niterations = 0\n')
     result = invoke(app, src, "-c", cfg)
     assert result.exit_code == 1
     assert "interlevel_scale" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_preset_flag_selects_the_thesis_defaults(tmp_path, petersen_graphml, invoke):
+    cfg = tmp_path / "thesis.toml"
+    cfg.write_text('[layout]\npreset = "thesis"\nseed = 2\n')
+    by_file, by_flag, new = tmp_path / "a.svg", tmp_path / "b.svg", tmp_path / "c.svg"
+    assert invoke(app, petersen_graphml, "-c", cfg, "-o", by_file).exit_code == 0
+    assert invoke(app, petersen_graphml, "--preset", "thesis", "--seed", 2, "-o", by_flag).exit_code == 0
+    assert invoke(app, petersen_graphml, "--seed", 2, "-o", new).exit_code == 0
+    assert by_file.read_text() == by_flag.read_text() != new.read_text()
+
+
+def test_unknown_preset_exits_2(petersen_graphml, invoke):
+    result = invoke(app, petersen_graphml, "--preset", "fast")
+    assert result.exit_code == 2
+    assert "unknown preset" in result.stderr

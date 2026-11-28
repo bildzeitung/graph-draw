@@ -28,6 +28,7 @@ uv run graph-draw samples/graphs/hexagon_294.graphml -c samples/configs/default.
 |---|---|
 | `input` | GraphML file. The graph must be simple (no self-loops or duplicate edges), undirected and connected (thesis §1.1). Any other input is rejected with exit code 1 |
 | `-c, --config` | TOML config file. If you leave it out, the defaults are used |
+| `--preset NAME` | Starts `[layout]` from a preset: `default`, or `thesis` for the thesis defaults. Overrides the config file's `preset` key |
 | `-o, --output` | Output SVG. The default is the input path with `.svg`; `-` writes to stdout |
 | `--seed N` | Random seed. Overrides `layout.seed` |
 | `-v` | Prints the coarsening levels and timing to stderr |
@@ -52,32 +53,37 @@ drawing = layout_graph(load_graphml("graph.graphml"), cfg.layout)
 svg = render_svg(drawing, cfg.render)
 ```
 
+`layout_preset("thesis", seed=1)` gives a `LayoutConfig` with the thesis defaults, and `load_config(path, preset="thesis")` applies the file's settings on top of them.
+
 ## Configuration
 
-Run `uv run graph-draw --print-default-config` to get the full file. The `[layout]` section maps to the thesis parameters:
+Run `uv run graph-draw --print-default-config` to get the full file. The `[layout]` section maps to the thesis parameters.
 
-| Key | Thesis | Default |
-|---|---|---|
-| `iterations` | Smoothing (Gauss-Seidel) iterations per level, §3.6 | 20 |
-| `edge_strut_length` | L_β, the strut length along edges, §3.1/§3.3 | 1.0 |
-| `strut_factor` | Neighbour-of-neighbour strut length × L_β ("size of strut", §5.1) | 2.0 |
-| `centroid_factor` | Centroid repulsion distance L_c × L_β, §3.2 | 2.0 |
-| `interlevel_scale` | ω. The strut length on level k is ω^k·L_β, §3.9 | 1.0 |
-| `coarsest_size` | Coarsening stops below this many vertices, §3.7 | 5 |
-| `coarsening` | `"walshaw"` (§3.7), or `"pruned"`: collapse leaves into their neighbours before matching. Better and faster on trees and leaf-heavy graphs; see [`docs/coarsening/`](docs/coarsening/README.md) | `"walshaw"` |
-| `strut_sampling` | Neighbour-of-neighbour struts: `"all"` (thesis), or Benson's sparsifiers `"cap"` (best for clustered graphs) and `"round_robin"` (best for meshes); see [`docs/benson/`](docs/benson/README.md) | `"all"` |
-| `strut_alpha` | Sparsifiers keep about max(1, α·degree) struts per vertex | 1.0 |
-| `tolerance` | > 0 stops a level's iterations once mean movement < tolerance × strut length (`iterations` becomes a maximum). Tested and found unhelpful | 0 |
-| `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 |
-| `seed` | Seed for the RNG (coarsening order and initial layout) | random |
+**Defaults changed in Nov 2026.** They are now centroid-free: strut factor 4, centroid 0, ω 1.5 and pruned coarsening. This setting won or tied on nearly every test graph ([`docs/followup/`](docs/followup/README.md)). The thesis defaults are kept as a preset, so earlier results reproduce exactly. Set `preset = "thesis"` at the top of `[layout]`, or pass `--preset thesis`. The sample configs and analysis scripts use it. Settings in the file apply on top of the preset.
 
-The thesis gives two good tuning scenarios (§3.9, ch. 5):
+| Key | Thesis | Default | `thesis` preset |
+|---|---|---|---|
+| `preset` | Starting point for every other key: `"default"` or `"thesis"` | `"default"` | |
+| `iterations` | Smoothing (Gauss-Seidel) iterations per level, §3.6 | 20 | 20 |
+| `edge_strut_length` | L_β, the strut length along edges, §3.1/§3.3 | 1.0 | 1.0 |
+| `strut_factor` | Neighbour-of-neighbour strut length × L_β ("size of strut", §5.1) | 4.0 | 2.0 |
+| `centroid_factor` | Centroid repulsion distance L_c × L_β, §3.2. 0 turns it off; needs ω ≥ 1.5 | 0 | 2.0 |
+| `interlevel_scale` | ω. The strut length on level k is ω^k·L_β, §3.9. Trees do better at 2–2.5 | 1.5 | 1.0 |
+| `coarsest_size` | Coarsening stops below this many vertices, §3.7 | 5 | 5 |
+| `coarsening` | `"walshaw"` (§3.7), or `"pruned"`: collapse leaves into their neighbours before matching. Better and faster on trees and leaf-heavy graphs, identical on graphs without leaves; see [`docs/coarsening/`](docs/coarsening/README.md) | `"pruned"` | `"walshaw"` |
+| `strut_sampling` | Neighbour-of-neighbour struts: `"all"` (thesis), or Benson's sparsifiers `"cap"` (best for clustered graphs) and `"round_robin"` (best for meshes); see [`docs/benson/`](docs/benson/README.md) | `"all"` | `"all"` |
+| `strut_alpha` | Sparsifiers keep about max(1, α·degree) struts per vertex | 1.0 | 1.0 |
+| `tolerance` | > 0 stops a level's iterations once mean movement < tolerance × strut length (`iterations` becomes a maximum). Tested and found unhelpful | 0 | 0 |
+| `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 | 1, 1, 1 |
+| `seed` | Seed for the RNG (coarsening order and initial layout) | random | random |
+
+The thesis gives two good tuning scenarios (§3.9, ch. 5), both starting from the `thesis` preset:
 1. Keep `interlevel_scale = 1` and vary `strut_factor` and `centroid_factor`.
 2. Keep `centroid_factor = 1` and vary `interlevel_scale` (1.0–2.0) and `strut_factor`.
 
 Configs for the settings in the Chapter 5 figures are in [`samples/configs/`](samples/configs).
 
-**Caution with ω > 1:** the multiplier grows as ω^k. Graphs that coarsen slowly, such as trees and stars, can have dozens of levels (a 500-node tree has 56). On such graphs the struts on the coarse levels become huge and the final drawing stays stretched.
+**Caution with ω > 1:** the multiplier grows as ω^k. Under Walshaw coarsening, graphs that coarsen slowly, such as trees and stars, can have dozens of levels (a 500-node tree has 56). On such graphs the struts on the coarse levels become huge, and layouts where ω^k passes 10^12 are refused. Pruned coarsening, the default, keeps these graphs to a few levels.
 
 `[render]` sets canvas size, margins, colours, node radius, edge width/opacity and labels. Set `node_radius = 0` to hide nodes on large graphs.
 
@@ -102,7 +108,7 @@ Metrics live in a registry (`graph_draw.metrics`). To add one, such as Hachul an
 `graph-draw-tune` grid-searches `[layout]` parameters, as in the Chapter 5 study. Every combination runs with several seeds in parallel worker processes and is scored by a metric (by default `crossings`). The results are ranked by their mean over the seeds.
 
 ```bash
-uv run graph-draw-tune samples/graphs/sierpinski_3282.graphml \
+uv run graph-draw-tune samples/graphs/sierpinski_3282.graphml --preset thesis \
     -p strut_factor=1,2,4,8,16,32 -p centroid_factor=1,2,4,8,16,32 \
     --seeds 5 --csv runs.csv --best best.toml --heatmap heatmap.svg
 ```
@@ -110,6 +116,7 @@ uv run graph-draw-tune samples/graphs/sierpinski_3282.graphml \
 | Option | Meaning |
 |---|---|
 | `-c CONFIG` | Base config. The swept parameters override it |
+| `--preset NAME` | Starts the base config from a preset (`default` or `thesis`), as in `graph-draw` |
 | `-p NAME=VALUES` | A parameter to sweep, as a list (`1,2,4`) or an inclusive range (`1.0:2.0:0.1`). Repeatable. Without `-p`, it sweeps `strut_factor` and `centroid_factor` over 1–32, the grid behind Figs. 5.1–5.4 |
 | `--seeds N`, `--seed-start S` | Seeds per combination (default 5, starting at 0) |
 | `--metric NAME`, `--metric-option K=V` | Metric to optimise and its options |

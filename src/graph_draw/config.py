@@ -15,23 +15,30 @@ SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 
 @dataclass
 class LayoutConfig:
-    """Parameters of the elastic multi-scale algorithm (Klein 2009, ch. 3 and 5)."""
+    """Parameters of the elastic multi-scale algorithm (Klein 2009, ch. 3 and 5).
+
+    The defaults are the centroid-free setting from docs/followup/ (strut factor 4,
+    centroid 0, omega 1.5, pruned coarsening). ``layout_preset("thesis")`` gives the thesis defaults.
+    """
 
     # Number of smoothing (Gauss-Seidel) iterations applied to every level (§3.6).
     iterations: int = 20
     # Length L_beta of the struts bracing each edge on the finest graph (§3.1, §3.3).
     edge_strut_length: float = 1.0
     # Length of neighbour-of-neighbour struts, as a multiple of the edge strut length (§3.1, §5.1).
-    strut_factor: float = 2.0
+    strut_factor: float = 4.0
     # Centroid repulsion distance L_c, as a multiple of the edge strut length (§3.2, §5.1).
     # 0 turns repulsion off; c_i then sits on the vertex and still counts in deg_H, acting as damping.
-    centroid_factor: float = 2.0
+    # The default is 0: with omega >= 1.5 the repulsion isn't needed (docs/followup/).
+    centroid_factor: float = 0.0
     # Interlevel scale factor omega: strut length on level k is omega**k * L_beta (§3.9).
-    interlevel_scale: float = 1.0
+    interlevel_scale: float = 1.5
     # Stop coarsening once a graph has fewer than this many vertices (§3.7).
     coarsest_size: int = 5
     # "walshaw" (§3.7) or "pruned": collapse leaves into their neighbours before matching.
-    coarsening: str = "walshaw"
+    # Pruned is the default: it is identical on graphs without leaves, and keeps trees and
+    # stars to a few levels, where omega**levels would otherwise overflow.
+    coarsening: str = "pruned"
     # Neighbour-of-neighbour struts: "all" (thesis), or Benson's sparsifiers "cap" / "round_robin".
     strut_sampling: str = "all"
     # Sparsifiers keep about max(1, strut_alpha * degree) struts per vertex.
@@ -67,6 +74,38 @@ class LayoutConfig:
                 raise ValueError(f"layout.{name} must be >= 0")
         if self.coarsening not in COARSENING_SCHEMES:
             raise ValueError(f"layout.coarsening must be one of {', '.join(COARSENING_SCHEMES)}")
+
+
+PRESETS: dict[str, dict[str, Any]] = {
+    # The current defaults.
+    "default": {},
+    # The thesis algorithm and its defaults (Klein 2009), as used before Nov 2026;
+    # every layout setting is listed so the preset stays fixed if defaults change.
+    "thesis": {
+        "iterations": 20,
+        "edge_strut_length": 1.0,
+        "strut_factor": 2.0,
+        "centroid_factor": 2.0,
+        "interlevel_scale": 1.0,
+        "coarsest_size": 5,
+        "coarsening": "walshaw",
+        "strut_sampling": "all",
+        "strut_alpha": 1.0,
+        "tolerance": 0.0,
+        "elastic_weight": 1.0,
+        "edge_strut_weight": 1.0,
+        "strut_weight": 1.0,
+    },
+}
+
+
+def layout_preset(name: str, **overrides: Any) -> LayoutConfig:
+    """A LayoutConfig from a named preset ("default" or "thesis"), with any settings overridden."""
+    if name not in PRESETS:
+        raise ValueError(f"unknown preset {name!r}; choose from {', '.join(PRESETS)}")
+    cfg = LayoutConfig(**{**PRESETS[name], **overrides})
+    cfg.validate()
+    return cfg
 
 
 @dataclass
@@ -122,11 +161,10 @@ class Config:
 
 def _apply(section_obj: Any, section_name: str, values: dict[str, Any]) -> None:
     known = {f.name: f for f in fields(section_obj)}
+    shown = sorted([*known, "preset"]) if section_name == "layout" else sorted(known)
     for key, value in values.items():
         if key not in known:
-            raise ValueError(
-                f"unknown key '{key}' in [{section_name}]; valid keys: {', '.join(sorted(known))}"
-            )
+            raise ValueError(f"unknown key '{key}' in [{section_name}]; valid keys: {', '.join(shown)}")
         current = getattr(section_obj, key)
         # Coerce ints to floats where a float is expected; reject other type mismatches.
         if isinstance(current, bool) or isinstance(value, bool):
@@ -146,18 +184,33 @@ def _apply(section_obj: Any, section_name: str, values: dict[str, Any]) -> None:
         setattr(section_obj, key, value)
 
 
-def load_config(path: str | Path | None) -> Config:
-    cfg = Config()
+def load_config(path: str | Path | None, preset: str | None = None) -> Config:
+    """Read a TOML config. Layout settings start from a preset, then the file's [layout] keys apply.
+
+    The preset is ``preset`` if given, else the file's ``[layout] preset`` key, else "default".
+    """
+    data: dict[str, Any] = {}
     if path is not None:
         with open(path, "rb") as fh:
             data = tomllib.load(fh)
-        for section, values in data.items():
-            if section == "layout":
-                _apply(cfg.layout, "layout", values)
-            elif section == "render":
-                _apply(cfg.render, "render", values)
-            else:
-                raise ValueError(f"unknown config section [{section}]; expected [layout] or [render]")
+    for section, values in data.items():
+        if not isinstance(values, dict):
+            raise ValueError(f"[{section}] must be a table of settings")
+    layout_values = dict(data.get("layout", {}))
+    file_preset = layout_values.pop("preset", None)
+    if file_preset is not None and not isinstance(file_preset, str):
+        raise ValueError(f"[layout] preset must be a string, got {file_preset!r}")
+    name = preset or file_preset or "default"
+    if name not in PRESETS:
+        raise ValueError(f"unknown preset {name!r}; choose from {', '.join(PRESETS)}")
+    cfg = Config(layout=LayoutConfig(**PRESETS[name]))
+    for section, values in data.items():
+        if section == "layout":
+            _apply(cfg.layout, "layout", layout_values)
+        elif section == "render":
+            _apply(cfg.render, "render", values)
+        else:
+            raise ValueError(f"unknown config section [{section}]; expected [layout] or [render]")
     cfg.layout.validate()
     cfg.render.validate()
     return cfg
@@ -194,13 +247,14 @@ DEFAULT_CONFIG_TOML = """\
 # graph-draw configuration. Every key is optional; defaults are shown.
 
 [layout]
+# preset = "thesis"        # start from the thesis defaults (strut 2, centroid 2, omega 1, walshaw)
 iterations = 20            # smoothing iterations per level
 edge_strut_length = 1.0    # L_beta: strut length along each edge (finest level)
-strut_factor = 2.0         # neighbour-of-neighbour strut length, x edge strut length
-centroid_factor = 2.0      # centroid repulsion distance L_c, x edge strut length
-interlevel_scale = 1.0     # omega: strut length on level k is omega^k * L_beta
+strut_factor = 4.0         # neighbour-of-neighbour strut length, x edge strut length
+centroid_factor = 0.0      # centroid repulsion distance L_c, x edge strut length (0: off)
+interlevel_scale = 1.5     # omega: strut length on level k is omega^k * L_beta
 coarsest_size = 5          # stop coarsening below this many vertices
-coarsening = "walshaw"     # or "pruned": collapse leaves into their neighbours first
+coarsening = "pruned"      # collapse leaves into their neighbours first; or "walshaw" (thesis)
 strut_sampling = "all"     # or "cap" / "round_robin": keep about strut_alpha x degree struts per vertex
 strut_alpha = 1.0
 tolerance = 0.0            # > 0: stop a level early once mean movement < tolerance x strut length
