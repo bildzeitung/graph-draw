@@ -72,7 +72,7 @@ GRAPHS = [
     RealWorldGraph("add32", "Hamm", "add32", "challenging", 4_960, 9_462),
     RealWorldGraph("bcsstk31", "HB", "bcsstk31", "challenging", 35_586, 572_914),
     RealWorldGraph("bcsstk33", "HB", "bcsstk33", "challenging", 8_738, 291_583),
-    # Not in the thesis: the mesh M. Benson used for his 2019 2D vs 3D experiments.
+    # Not in the thesis: the mesh Dr. Benson used for his 2019 2D vs 3D experiments.
     RealWorldGraph("3elt", "AG-Monien", "3elt", "benson-2019", None, None),
 ]
 BY_NAME = {g.name: g for g in GRAPHS}

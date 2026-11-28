@@ -1,6 +1,6 @@
-# Maurice Benson's ideas, 2019–2020
+# Dr. Maurice Benson's ideas, 2019–2020
 
-Four emails from Maurice Benson describe extensions to the thesis algorithm. Each idea is now implemented as an option (defaults unchanged, so existing layouts are bit-identical) and tested along the axes the emails name. The experiments are in [`analysis/benson.py`](../../analysis/benson.py), and every run is in the CSVs here. Each result is a mean over 3 seeds.
+Four emails from Dr. Maurice Benson (professor emeritus, Lakehead University, and the thesis supervisor) describe extensions to the thesis algorithm. Each idea is now implemented as an option (defaults unchanged, so existing layouts are bit-identical) and tested along the axes the emails name. The experiments are in [`analysis/benson.py`](../../analysis/benson.py), and every run is in the CSVs here. Each result is a mean over 3 seeds.
 
 | Email | Idea | Option | Verdict |
 |---|---|---|---|
@@ -65,7 +65,7 @@ The paper found human preference tracks the Gabriel and RNG versions more closel
 - **Tuned beats default on every real-world graph** by these measures. The only exception is add32's stress.
 - **This corrects the [gallery](../gallery/README.md),** which had presented finan512's tuned layout as a cautionary case: the metrics rank it clearly better than the default hairball.
 - **Pruned trees score much higher** even where crossing counts were close.
-- **One exception, the 6-ary tree.** Pruning gives much better stress (0.16 vs 0.43) but near-zero RNG quality, because its tight leaf fans put siblings closer to each other than to their parent. As Maurice warned, proximity-based measures can misjudge some structures, so stress is worth keeping alongside them.
+- **One exception, the 6-ary tree.** Pruning gives much better stress (0.16 vs 0.43) but near-zero RNG quality, because its tight leaf fans put siblings closer to each other than to their parent. As Dr. Benson warned, proximity-based measures can misjudge some structures, so stress is worth keeping alongside them.
 
 ## Email 02: round-robin struts and 3D (`threshold.csv`, `dims.csv`)
 

@@ -124,7 +124,7 @@ This is one of the alternative coarsening schemes under [1.3](#13-alternative-co
 
 **Result (Nov 27, 2026):** implemented as `coarsening = "pruned"`. Trees coarsen in 5 levels instead of 60–91. Crossings fall 5.3× on the power-law tree and 1.5–2× on other trees, with runs up to 8× faster (40× on a star). Graphs without leaves are unchanged. See [`docs/coarsening/`](coarsening/README.md).
 
-### 3.2 Maurice Benson's extensions (emails, 2019–2020)
+### 3.2 Dr. Maurice Benson's extensions (emails, 2019–2020)
 
 All implemented as options and tested; write-up in [`docs/benson/`](benson/README.md). Results bear on several workstreams:
 

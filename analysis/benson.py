@@ -1,4 +1,4 @@
-"""Experiments for the ideas in Maurice Benson's 2019-2020 emails.
+"""Experiments for the ideas in Dr. Maurice Benson's 2019-2020 emails.
 
 One subcommand per idea; each writes a CSV of runs to docs/benson/.
 

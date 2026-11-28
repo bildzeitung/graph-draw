@@ -173,7 +173,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 ## Benson's extensions (2019–2020)
 
-[`docs/benson/`](docs/benson/README.md) implements and tests the ideas in Maurice Benson's emails:
+[`docs/benson/`](docs/benson/README.md) implements and tests the ideas in Dr. Maurice Benson's emails:
 - repulsion-strut sparsification (`strut_sampling`, `strut_alpha`)
 - a stopping tolerance (`tolerance`)
 - weighted energies, including local Kamada–Kawai (`elastic_weight`, `edge_strut_weight`, `strut_weight`)

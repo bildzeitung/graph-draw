@@ -175,7 +175,7 @@ def grid_with_pendants(n: int, fraction: float, rng: random.Random) -> nx.Graph:
 def lfr(n: int, mu: float, seed: int) -> nx.Graph:
     """LFR community benchmark (Lancichinetti, Fortunato, Radicchi 2008) with integer community labels.
 
-    Parameters chosen to resemble the graph in Maurice Benson's 2019 strut
+    Parameters chosen to resemble the graph in Dr. Maurice Benson's 2019 strut
     sampling experiments: mean degree 15, max degree 50, communities of 20-50,
     measured mixing about 0.10.
     """
