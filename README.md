@@ -163,6 +163,10 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 - **§3.7:** the worst-case coarsening ratio should be |V_{k−1}|/(|V_{k−1}| − 1), not |V_{k−1}|/(|V_{k−1}| + 1).
 - **§6.1:** the proposed per-level interlevel factor is ω_n = |V_n| / |V_{n+1}| (fine over coarse, so at least 1); the thesis prints it inverted. The author confirmed this.
 
+## Gallery
+
+[`docs/gallery/`](docs/gallery/README.md) shows default and best-found layouts side by side: crack drawn with 0 crossings, the Sierpinski fractal emerging at ω 2.0, a 9,331-vertex tree under pruned coarsening, and finan512 as a cautionary case.
+
 ## Research program
 
 [`docs/research-program.md`](docs/research-program.md) sets out the next steps in five pillars: future work from the thesis, leads from the tuning and iteration studies, the author's own ideas, the state of the art since 2009, and integration with diagram tools (Mermaid, Typst, LaTeX/TikZ, Graphviz).
