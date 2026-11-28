@@ -10,9 +10,12 @@ Currently available:
 * ``crossings``: exact edge-crossing count (:mod:`.crossings`)
 * ``crossing_points``: distinct crossing points, the thesis's CGAL measure
 * ``crossings_estimate``: fast edge-sampled estimate with a standard error
+* ``shape_gabriel``, ``shape_rng``, ``shape_emst``, ``shape_knn``: shape-based
+  quality (Eades et al. 2017), higher is better (:mod:`.shape`)
+* ``stress``: normalised Kamada-Kawai stress
 """
 
-from . import crossings
+from . import crossings, shape
 from .crossings import (
     brute_force_crossings,
     count_crossings,
@@ -31,6 +34,7 @@ from .registry import (
     get_metric,
     register_metric,
 )
+from .shape import community_separation, shape_quality, stress
 
 __all__ = [
     "Drawing",
@@ -39,6 +43,7 @@ __all__ = [
     "SimpleDrawing",
     "available_metrics",
     "brute_force_crossings",
+    "community_separation",
     "count_crossings",
     "crossings",
     "crossings_per_segment",
@@ -48,4 +53,7 @@ __all__ = [
     "get_metric",
     "numba_available",
     "register_metric",
+    "shape",
+    "shape_quality",
+    "stress",
 ]

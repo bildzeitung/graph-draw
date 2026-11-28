@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 COARSENING_SCHEMES = ("walshaw", "pruned")
+SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 
 
 @dataclass
@@ -31,6 +32,18 @@ class LayoutConfig:
     coarsest_size: int = 5
     # "walshaw" (§3.7) or "pruned": collapse leaves into their neighbours before matching.
     coarsening: str = "walshaw"
+    # Neighbour-of-neighbour struts: "all" (thesis), or Benson's sparsifiers "cap" / "round_robin".
+    strut_sampling: str = "all"
+    # Sparsifiers keep about max(1, strut_alpha * degree) struts per vertex.
+    strut_alpha: float = 1.0
+    # Stop a level's Gauss-Seidel iterations once the mean movement per iteration falls
+    # below this many edge-strut lengths; 0 runs all `iterations` (thesis §6.1).
+    tolerance: float = 0.0
+    # Weights of the edge elastics, edge struts and neighbour-of-neighbour struts (Benson, 2020).
+    # Thesis: 1, 1, 1. Local Kamada-Kawai: 0, 2, 0.5 with strut_factor 2.
+    elastic_weight: float = 1.0
+    edge_strut_weight: float = 1.0
+    strut_weight: float = 1.0
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -47,6 +60,11 @@ class LayoutConfig:
             raise ValueError("layout.coarsest_size must be >= 2")
         if self.seed is not None and self.seed < 0:
             raise ValueError("layout.seed must be >= 0")
+        if self.strut_sampling not in SAMPLING_SCHEMES:
+            raise ValueError(f"layout.strut_sampling must be one of {', '.join(SAMPLING_SCHEMES)}")
+        for name in ("strut_alpha", "tolerance", "elastic_weight", "edge_strut_weight", "strut_weight"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"layout.{name} must be >= 0")
         if self.coarsening not in COARSENING_SCHEMES:
             raise ValueError(f"layout.coarsening must be one of {', '.join(COARSENING_SCHEMES)}")
 
@@ -183,6 +201,12 @@ centroid_factor = 2.0      # centroid repulsion distance L_c, x edge strut lengt
 interlevel_scale = 1.0     # omega: strut length on level k is omega^k * L_beta
 coarsest_size = 5          # stop coarsening below this many vertices
 coarsening = "walshaw"     # or "pruned": collapse leaves into their neighbours first
+strut_sampling = "all"     # or "cap" / "round_robin": keep about strut_alpha x degree struts per vertex
+strut_alpha = 1.0
+tolerance = 0.0            # > 0: stop a level early once mean movement < tolerance x strut length
+elastic_weight = 1.0       # weights of edge elastics, edge struts and neighbour-of-neighbour struts
+edge_strut_weight = 1.0
+strut_weight = 1.0
 # seed = 42                # set for reproducible layouts
 
 [render]

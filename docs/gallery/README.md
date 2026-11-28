@@ -20,11 +20,11 @@ The default drawing is a lumpy ring. With ω 2.0 the fractal appears: nested tri
 
 Walshaw coarsening needs 91 levels for this tree and crushes each branch into a blob on a long spoke. Pruned coarsening (`coarsening = "pruned"`) needs 5 levels and shows the six main branches and their sub-branches.
 
-## finan512: 37.3 M → 4.2 M crossings, but less to see
+## finan512: 37.3 M → 4.2 M crossings
 
 ![finan512 with default settings and tuned settings](finan512.png)
 
-This one is a caution. The tuned drawing has nine times fewer crossings and shows finan512's ring of about 30 linked blocks, but squeezes each block into a sliver. Fewer crossings did not mean a more informative picture. That is the case for judging drawings by more than crossings (research program 2.6).
+The tuned drawing shows finan512's ring of about 30 linked blocks, with each block squeezed into a sliver. An earlier version of this page called it a caution: fewer crossings but less to see. Shape-based quality and stress, added later ([`docs/benson/`](../benson/README.md)), disagree. The tuned layout beats the default on every measure: RNG quality 0.003 → 0.074, kNN quality 0.008 → 0.145, stress 0.116 → 0.065. The default drawing is a featureless hairball that scores near zero.
 
 ## Reproducing
 

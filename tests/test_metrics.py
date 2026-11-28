@@ -172,3 +172,81 @@ def test_register_custom_metric(monkeypatch):
 def test_unknown_metric():
     with pytest.raises(KeyError, match="unknown metric"):
         get_metric("nope")
+
+
+# --------------------------------------------------------------------------- shape-based quality, stress
+
+
+def _lattice(n=12):
+    g = nx.convert_node_labels_to_integers(nx.grid_2d_graph(n, n), label_attribute="xy")
+    pos = np.array([g.nodes[v]["xy"] for v in g], dtype=float)
+    return pos + np.random.default_rng(0).normal(0, 1e-6, pos.shape), np.array(list(g.edges))
+
+
+def test_shape_quality_rewards_faithful_drawings():
+    from graph_draw.metrics import shape_quality
+
+    pos, e = _lattice()
+    scrambled = np.random.default_rng(1).permutation(pos)
+    for kind in ("gabriel", "rng", "emst", "knn"):
+        assert shape_quality(pos, e, kind) > 0.5 > shape_quality(scrambled, e, kind)
+    assert shape_quality(pos, e, "rng") == pytest.approx(1.0)
+
+
+def test_shape_graphs_match_brute_force():
+    from graph_draw.metrics.shape import shape_graph
+
+    p = np.random.default_rng(3).uniform(0, 1, (60, 2))
+
+    def brute(kind):
+        out = set()
+        for i in range(60):
+            for j in range(i + 1, 60):
+                d = np.linalg.norm(p[i] - p[j])
+                others = [r for r in range(60) if r not in (i, j)]
+                if kind == "gabriel":
+                    bad = any(np.linalg.norm(p[r] - (p[i] + p[j]) / 2) < d / 2 for r in others)
+                else:
+                    bad = any(
+                        max(np.linalg.norm(p[r] - p[i]), np.linalg.norm(p[r] - p[j])) < d for r in others
+                    )
+                if not bad:
+                    out.add((i, j))
+        return out
+
+    for kind in ("gabriel", "rng"):
+        assert {tuple(x) for x in shape_graph(p, kind).tolist()} == brute(kind)
+
+
+def test_shape_quality_works_in_3d():
+    from graph_draw.metrics import shape_quality
+
+    g = nx.convert_node_labels_to_integers(nx.grid_graph((5, 5, 5)), label_attribute="xyz")
+    pos = np.array([g.nodes[v]["xyz"] for v in g], dtype=float) + np.random.default_rng(0).normal(
+        0, 1e-6, (125, 3)
+    )
+    assert shape_quality(pos, np.array(list(g.edges)), "rng") == pytest.approx(1.0)
+
+
+def test_stress_is_scale_invariant_and_ranks_drawings():
+    from graph_draw.metrics import stress
+
+    pos, e = _lattice(8)
+    assert stress(pos, e) == pytest.approx(stress(pos * 37.0, e))
+    assert stress(pos, e) < stress(np.random.default_rng(2).permutation(pos), e)
+
+
+def test_community_separation():
+    from graph_draw.metrics import community_separation
+
+    rng = np.random.default_rng(0)
+    pos = np.vstack([rng.normal(0, 0.1, (30, 2)), rng.normal(10, 0.1, (30, 2))])
+    labels = np.repeat([0, 1], 30)
+    assert community_separation(pos, labels, k=5) == pytest.approx(1.0)
+    assert community_separation(pos, rng.permutation(labels), k=5) < 0.8
+
+
+def test_new_metrics_are_registered():
+    names = {m.name for m in available_metrics()}
+    assert {"shape_gabriel", "shape_rng", "shape_emst", "shape_knn", "stress"} <= names
+    assert not get_metric("shape_rng").lower_is_better

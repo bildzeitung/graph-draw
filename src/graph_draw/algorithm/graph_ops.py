@@ -44,10 +44,14 @@ def neighbour_of_neighbour_pairs(n: int, edges: np.ndarray) -> np.ndarray:
     return np.column_stack([upper.row, upper.col]).astype(np.int64)
 
 
-def random_unit_vectors(rng: np.random.Generator, k: int) -> np.ndarray:
-    """``k`` uniformly random 2-D unit vectors, as a ``(k, 2)`` array."""
-    theta = rng.uniform(0.0, 2.0 * np.pi, size=k)
-    return np.column_stack([np.cos(theta), np.sin(theta)])
+def random_unit_vectors(rng: np.random.Generator, k: int, dim: int = 2) -> np.ndarray:
+    """``k`` uniformly random unit vectors in ``dim`` dimensions, as a ``(k, dim)`` array."""
+    if dim == 2:
+        theta = rng.uniform(0.0, 2.0 * np.pi, size=k)
+        return np.column_stack([np.cos(theta), np.sin(theta)])
+    v = rng.normal(size=(k, dim))
+    out: np.ndarray = v / np.linalg.norm(v, axis=1, keepdims=True)
+    return out
 
 
 def unit_vectors(diff: np.ndarray, rng: np.random.Generator, tol: float) -> np.ndarray:
@@ -56,10 +60,11 @@ def unit_vectors(diff: np.ndarray, rng: np.random.Generator, tol: float) -> np.n
     ``tol`` should scale with the drawing (e.g. COINCIDENT x strut length) so the
     model stays scale-invariant.
     """
-    dist = np.hypot(diff[:, 0], diff[:, 1])
+    dim = diff.shape[1]
+    dist = np.hypot(diff[:, 0], diff[:, 1]) if dim == 2 else np.linalg.norm(diff, axis=1)
     unit = np.empty_like(diff)
     ok = dist > tol
     unit[ok] = diff[ok] / dist[ok, None]
     if not ok.all():
-        unit[~ok] = random_unit_vectors(rng, int((~ok).sum()))
+        unit[~ok] = random_unit_vectors(rng, int((~ok).sum()), dim)
     return unit

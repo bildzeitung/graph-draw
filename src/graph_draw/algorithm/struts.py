@@ -1,0 +1,123 @@
+"""Choosing the neighbour-of-neighbour ("repulsion") struts for a level.
+
+The thesis places a strut between every pair of vertices at graph distance 2
+(§3.1). Around hubs that is the sum of squared degrees, which dominates the
+cost on dense or hub-heavy graphs. M. Benson (2019) found that most of those
+struts can be dropped with little loss, and proposed two ways to choose a
+subset, both balancing a vertex's struts against its degree:
+
+* ``cap`` (email of Mar 2019): enumerate all struts, visit them in random
+  order, and drop one whenever both endpoints would still keep more than
+  max(minimum, alpha * degree).
+* ``round_robin`` (email of Jun 2019): build struts directly, without
+  enumerating them all. Vertices take turns, each adding one strut to a
+  randomly chosen vertex two steps away, until every vertex has reached its
+  threshold or run out of candidates.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .graph_ops import neighbour_of_neighbour_pairs, orient
+
+SAMPLING_SCHEMES = ("all", "cap", "round_robin")
+
+
+def cap_struts(
+    pairs: np.ndarray, degree: np.ndarray, alpha: float, rng: np.random.Generator, minimum: int = 1
+) -> np.ndarray:
+    """Benson's cap sampler: keep about max(minimum, alpha * degree) struts per vertex."""
+    if len(pairs) == 0:
+        return pairs
+    count = np.bincount(pairs.ravel(), minlength=len(degree)).astype(np.int64)
+    limit = np.maximum(minimum, alpha * degree)
+    keep = np.ones(len(pairs), dtype=bool)
+    for k in rng.permutation(len(pairs)).tolist():
+        a, b = int(pairs[k, 0]), int(pairs[k, 1])
+        if count[a] > limit[a] and count[b] > limit[b]:
+            keep[k] = False
+            count[a] -= 1
+            count[b] -= 1
+    kept: np.ndarray = pairs[keep]
+    return kept
+
+
+def round_robin_struts(
+    n: int, edges: np.ndarray, degree: np.ndarray, alpha: float, rng: np.random.Generator, minimum: int = 1
+) -> np.ndarray:
+    """Benson's round-robin builder: struts grown in turns up to a per-vertex threshold.
+
+    Each vertex walks its neighbours, and their neighbours, in random order.
+    On its turn it adds the first strut it finds to a vertex at distance 2
+    that is not yet strutted to it, then yields ("suspends") to the next
+    vertex. A vertex leaves the rotation once it holds ``threshold`` struts or
+    has no candidates left. A candidate is skipped when the strut already
+    exists, or when both of its ends are already at their thresholds.
+    """
+    adj: list[list[int]] = [[] for _ in range(n)]
+    for a, b in edges.tolist():
+        adj[a].append(b)
+        adj[b].append(a)
+    for nbrs in adj:
+        rng.shuffle(nbrs)
+    threshold = [max(minimum, math.ceil(alpha * d)) for d in degree.tolist()]
+    neighbour_set = [set(nbrs) for nbrs in adj]
+    count = [0] * n
+    have: set[tuple[int, int]] = set()
+    # Per-vertex search position: index into its neighbour list, and into that neighbour's list.
+    cursor = [[0, 0] for _ in range(n)]
+
+    def next_candidate(v: int) -> int | None:
+        i, j = cursor[v]
+        nbrs = adj[v]
+        while i < len(nbrs):
+            second = adj[nbrs[i]]
+            while j < len(second):
+                w = second[j]
+                j += 1
+                if w != v and w not in neighbour_set[v]:
+                    cursor[v] = [i, j]
+                    return w
+            i, j = i + 1, 0
+        cursor[v] = [i, j]
+        return None
+
+    active = rng.permutation(n).tolist()
+    while active:
+        still: list[int] = []
+        for v in active:
+            if count[v] >= threshold[v]:
+                continue
+            while True:
+                w = next_candidate(v)
+                if w is None:
+                    break  # candidates exhausted: v leaves the rotation
+                key = (v, w) if v < w else (w, v)
+                if key in have or (count[w] >= threshold[w] and count[v] >= threshold[v]):
+                    continue
+                have.add(key)
+                count[v] += 1
+                count[w] += 1
+                still.append(v)  # suspend after one new strut
+                break
+        active = still
+    if not have:
+        return np.zeros((0, 2), dtype=np.int64)
+    return orient(np.array(sorted(have), dtype=np.int64))
+
+
+def choose_struts(
+    n: int, edges: np.ndarray, scheme: str, alpha: float, rng: np.random.Generator
+) -> np.ndarray:
+    """The neighbour-of-neighbour struts for one level under ``scheme``."""
+    if scheme == "all":
+        return neighbour_of_neighbour_pairs(n, edges)
+    degree = np.bincount(edges.ravel(), minlength=n)
+    if scheme == "cap":
+        return cap_struts(neighbour_of_neighbour_pairs(n, edges), degree, alpha, rng)
+    if scheme == "round_robin":
+        return round_robin_struts(n, edges, degree, alpha, rng)
+    raise ValueError(f"unknown strut sampling scheme {scheme!r}")

@@ -124,6 +124,17 @@ This is one of the alternative coarsening schemes under [1.3](#13-alternative-co
 
 **Result (Nov 27, 2026):** implemented as `coarsening = "pruned"`. Trees coarsen in 5 levels instead of 60–91. Crossings fall 5.3× on the power-law tree and 1.5–2× on other trees, with runs up to 8× faster (40× on a star). Graphs without leaves are unchanged. See [`docs/coarsening/`](coarsening/README.md).
 
+### 3.2 Maurice Benson's extensions (emails, 2019–2020)
+
+All implemented as options and tested; write-up in [`docs/benson/`](benson/README.md). Results bear on several workstreams:
+
+- **Repulsion-strut sparsification (2.7, 4.5, 1.5).** The cap sampler keeps 20–25% of struts on LFR community graphs and nearly doubles community separation (0.21 → 0.40). Round-robin building is better on meshes but doesn't separate communities.
+- **Adaptive iteration count (1.2).** A Gauss-Seidel stopping tolerance was 15–40× slower and worse on every graph. Converging the fine levels undoes the coarse-level spreading.
+- **Quality beyond crossings (2.6).** Shape-based quality (Eades et al. 2017) and stress are now metrics. They confirm tuned layouts and pruned trees are better, and correct the gallery's reading of finan512.
+- **3D layouts.** Nearly free, and better on most graphs (3elt kNN quality 0.34 → 0.88; LFR community separation doubles).
+- **Weighted energy / local Kamada–Kawai.** Thesis weights beat local Kamada–Kawai almost everywhere.
+- **Centroid repulsion (2.4, 4.4).** The weights sweep found that with ω around 1.5 the centroid factor can be 0. That gave the best mesh layouts so far: crack 0 crossings with stress 0.009, Sierpinski 26 crossings, and no fisheye.
+
 ## Pillar 4: the state of the art since 2009
 
 Three things changed. Stress minimisation became the quality reference and got fast (SGD, sparse stress). Methods that preserve graph neighbourhoods, and learned layouts, appeared. And evaluation is becoming standardised. The aim is to measure this algorithm against current methods on shared benchmarks, and to borrow ideas where they address weaknesses found today.

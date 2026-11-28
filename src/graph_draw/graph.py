@@ -26,7 +26,7 @@ class LaidOutGraph:
     node_ids: list[str]
     labels: list[str]
     edges: np.ndarray  # (m, 2) indices into node_ids
-    positions: np.ndarray  # (n, 2)
+    positions: np.ndarray  # (n, 2), or (n, dimensions)
 
 
 def load_graphml(path: str | Path) -> nx.Graph:
@@ -64,6 +64,7 @@ def layout_graph(
     label_attribute: str = "label",
     progress: ProgressFn | None = None,
     on_work: WorkFn | None = None,
+    dimensions: int = 2,
 ) -> LaidOutGraph:
     check_supported(g)
     rng = np.random.default_rng(cfg.seed)
@@ -75,5 +76,5 @@ def layout_graph(
     if progress:
         progress(f"{len(node_ids)} vertices, {len(edges)} edges")
 
-    positions = layout_connected(len(node_ids), edges, cfg, rng, progress, on_work)
+    positions = layout_connected(len(node_ids), edges, cfg, rng, progress, on_work, dimensions=dimensions)
     return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions)

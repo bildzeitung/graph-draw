@@ -47,17 +47,30 @@ def smooth(
     centroid_len: float,
     rng: np.random.Generator,
     on_iteration: Callable[[int, np.ndarray], None] | None = None,
+    *,
+    nn_pairs: np.ndarray | None = None,
+    tolerance: float = 0.0,
+    weights: tuple[float, float, float] = (1.0, 1.0, 1.0),
 ) -> np.ndarray:
-    """Run ``iterations`` smoothing iterations on a layout and return the new positions.
+    """Run up to ``iterations`` smoothing iterations on a layout and return the new positions.
 
     Each iteration first positions the temporarily fixed vertices of H (strut end
     points and centroid repulsion vertices) from the current layout. It then
     performs one Gauss-Seidel sweep over the free vertices using update formulas
-    (3.9)/(3.10):
+    (3.9)/(3.10), generalised with weights (alpha, beta, gamma) on the edge
+    elastics, edge struts and neighbour-of-neighbour struts (Benson, 2020):
 
-        v_i = ( sum_{v_j in N^1(v_i)} v_j + sum_j u_ij + c_i ) / deg_H(v_i)
+        v_i = ( alpha * sum_{v_j in N^1(v_i)} v_j + beta * sum_edge-struts u_ij
+                + gamma * sum_nn-struts u_ij + c_i ) / deg_H(v_i)
 
-    The sweep is computed exactly, as a sparse lower-triangular solve.
+    with deg_H(v_i) = (alpha + beta) * deg(v_i) + gamma * #nn-struts(v_i) + 1.
+    The thesis is (1, 1, 1). The sweep is computed exactly, as a sparse
+    lower-triangular solve.
+
+    ``nn_pairs`` are the neighbour-of-neighbour struts to use (default: all of
+    them, as in the thesis). With ``tolerance`` > 0, iterations stop early once
+    the mean vertex movement in an iteration falls below ``tolerance`` edge strut
+    lengths, so ``iterations`` becomes a maximum (thesis §6.1).
 
     ``on_iteration(i, pos)`` is called after each iteration (i = 1..iterations)
     with the current positions, for convergence studies. It must not modify pos.
@@ -65,32 +78,38 @@ def smooth(
     n = len(pos)
     if n <= 1 or iterations == 0:
         return pos
-    nn_pairs = neighbour_of_neighbour_pairs(n, edges)
+    alpha, beta, gamma = weights
+    if nn_pairs is None:
+        nn_pairs = neighbour_of_neighbour_pairs(n, edges)
     a = adjacency_matrix(n, edges)
 
     deg_g = np.asarray(a.sum(axis=1)).ravel()
     nn_count = np.bincount(nn_pairs.ravel(), minlength=n).astype(np.float64)
-    # deg_H(v_i): graph neighbours + one strut end point per edge strut and per
-    # neighbour-of-neighbour strut + the centroid repulsion vertex.
-    deg_h = 2.0 * deg_g + nn_count + 1.0
+    # deg_H(v_i): weighted graph neighbours + one strut end point per edge strut
+    # and per neighbour-of-neighbour strut + the centroid repulsion vertex.
+    deg_h = (alpha + beta) * deg_g + gamma * nn_count + 1.0
 
-    # Linear system for the free vertices: (D_H - A) x = b(fixed vertices).
-    # Gauss-Seidel splits D_H - A into (D_H - A_lower) and -A_upper.
-    lower = (sp.diags(deg_h) - sp.tril(a, k=-1)).tocsr()
-    upper = sp.triu(a, k=1).tocsr()
+    # Linear system for the free vertices: (D_H - alpha A) x = b(fixed vertices).
+    # Gauss-Seidel splits it into (D_H - alpha A_lower) and -alpha A_upper.
+    lower = (sp.diags(deg_h) - alpha * sp.tril(a, k=-1)).tocsr()
+    upper = (alpha * sp.triu(a, k=1)).tocsr()
 
     pos = pos.copy()
     for it in range(iterations):
         b = np.zeros_like(pos)
-        for pairs, length in ((edges, edge_strut), (nn_pairs, nn_strut)):
-            if len(pairs) == 0:
+        for pairs, length, weight in ((edges, edge_strut, beta), (nn_pairs, nn_strut, gamma)):
+            if len(pairs) == 0 or weight == 0.0:
                 continue
             u_ij, u_ji = strut_endpoints(pos, pairs, length, rng)
-            np.add.at(b, pairs[:, 0], u_ij)
-            np.add.at(b, pairs[:, 1], u_ji)
+            np.add.at(b, pairs[:, 0], weight * u_ij)
+            np.add.at(b, pairs[:, 1], weight * u_ji)
         b += centroid_vertices(pos, centroid_len, rng, scale=edge_strut)
-        pos = spsolve_triangular(lower, b + upper @ pos, lower=True)
+        new = spsolve_triangular(lower, b + upper @ pos, lower=True)
+        moved = float(np.linalg.norm(new - pos, axis=1).mean()) / edge_strut
+        pos = new
         if on_iteration is not None:
             on_iteration(it + 1, pos)
+        if tolerance > 0.0 and moved < tolerance:
+            break
     # Translate to the origin; the absolute position carries no meaning.
     return pos - pos.mean(axis=0)

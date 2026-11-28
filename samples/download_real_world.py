@@ -56,9 +56,9 @@ class RealWorldGraph:
     name: str
     group: str  # SuiteSparse group
     matrix: str  # SuiteSparse matrix name
-    category: str  # thesis category (§4.4)
-    thesis_vertices: int  # |V| in Table 4.1
-    thesis_edges: int  # |E| in Table 4.1
+    category: str  # thesis category (§4.4), or where else the graph comes from
+    thesis_vertices: int | None  # |V| in Table 4.1 (None: not in the thesis)
+    thesis_edges: int | None  # |E| in Table 4.1
 
     @property
     def url(self) -> str:
@@ -72,6 +72,8 @@ GRAPHS = [
     RealWorldGraph("add32", "Hamm", "add32", "challenging", 4_960, 9_462),
     RealWorldGraph("bcsstk31", "HB", "bcsstk31", "challenging", 35_586, 572_914),
     RealWorldGraph("bcsstk33", "HB", "bcsstk33", "challenging", 8_738, 291_583),
+    # Not in the thesis: the mesh M. Benson used for his 2019 2D vs 3D experiments.
+    RealWorldGraph("3elt", "AG-Monien", "3elt", "benson-2019", None, None),
 ]
 BY_NAME = {g.name: g for g in GRAPHS}
 
@@ -174,6 +176,8 @@ def fetch(
 
 
 def _difference(f: Fetched) -> str:
+    if f.graph.thesis_vertices is None or f.graph.thesis_edges is None:
+        return "not in thesis"
     if f.matches:
         return "matches"
     parts = []
@@ -206,7 +210,8 @@ def main(
             table.add_column(col, no_wrap=True)
         table.add_column("source", overflow="fold")
         for g in GRAPHS:
-            table.add_row(g.name, g.category, f"{g.thesis_vertices:,}", g.url)
+            size = "" if g.thesis_vertices is None else f"{g.thesis_vertices:,}"
+            table.add_row(g.name, g.category, size, g.url)
         Console().print(table)
         return
 

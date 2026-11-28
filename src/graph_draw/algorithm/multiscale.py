@@ -11,6 +11,7 @@ from ..config import LayoutConfig
 from .coarsening import Level, build_hierarchy
 from .interpolation import interpolate
 from .smoothing import smooth
+from .struts import choose_struts
 
 MAX_STRUT_RANGE = 1e12
 """Largest allowed ratio between strut lengths on different levels (omega**levels)."""
@@ -72,8 +73,12 @@ def layout_connected(
     *,
     schedule: IterationSchedule | None = None,
     observer: IterationObserver | None = None,
+    dimensions: int = 2,
 ) -> np.ndarray:
-    """Lay out a simple connected graph and return its ``(n, 2)`` vertex positions.
+    """Lay out a simple connected graph and return its ``(n, dimensions)`` vertex positions.
+
+    ``dimensions`` = 3 gives a 3D layout (Benson, 2019): the model never uses
+    the dimension except through vector lengths, so the cost is about the same.
 
     The coarsest graph is placed at random and smoothed. Each finer graph is
     then initialised by interpolation from the one above and smoothed in turn.
@@ -86,7 +91,7 @@ def layout_connected(
     first overrides cfg.iterations per level, the second sees every iteration.
     """
     if n <= 1:
-        return np.zeros((n, 2))
+        return np.zeros((n, dimensions))
 
     levels = build_hierarchy(n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned")
     check_strut_range(cfg, len(levels) - 1)
@@ -98,18 +103,31 @@ def layout_connected(
         on_work(done, total)
 
     top = len(levels) - 1
-    pos = np.zeros((0, 2))
+    pos = np.zeros((0, dimensions))
     for k in range(top, -1, -1):
         level = levels[k]
         edge_len, nn_len, c_len = strut_lengths(cfg, k)
         if k == top:  # random initial placement of the coarsest graph
             spread = edge_len * max(1.0, float(np.sqrt(level.n)))
-            pos = rng.uniform(-spread, spread, size=(level.n, 2))
+            pos = rng.uniform(-spread, spread, size=(level.n, dimensions))
         else:
             pos = interpolate(level, pos, edge_len, rng)
         iterations = schedule(k, top, level) if schedule else cfg.iterations
         watch = (lambda i, p, k=k, level=level: observer(k, level, i, p)) if observer else None
-        pos = smooth(pos, level.edges, iterations, edge_len, nn_len, c_len, rng, on_iteration=watch)
+        struts = choose_struts(level.n, level.edges, cfg.strut_sampling, cfg.strut_alpha, rng)
+        pos = smooth(
+            pos,
+            level.edges,
+            iterations,
+            edge_len,
+            nn_len,
+            c_len,
+            rng,
+            on_iteration=watch,
+            nn_pairs=struts,
+            tolerance=cfg.tolerance,
+            weights=(cfg.elastic_weight, cfg.edge_strut_weight, cfg.strut_weight),
+        )
         done += level.n
         if on_work:
             on_work(done, total)

@@ -172,6 +172,26 @@ def grid_with_pendants(n: int, fraction: float, rng: random.Random) -> nx.Graph:
     return g
 
 
+def lfr(n: int, mu: float, seed: int) -> nx.Graph:
+    """LFR community benchmark (Lancichinetti, Fortunato, Radicchi 2008) with integer community labels.
+
+    Parameters chosen to resemble the graph in Maurice Benson's 2019 strut
+    sampling experiments: mean degree 15, max degree 50, communities of 20-50,
+    measured mixing about 0.10.
+    """
+    g = nx.LFR_benchmark_graph(
+        n, 2.5, 1.5, mu, average_degree=15, max_degree=50, min_community=20, max_community=50, seed=seed
+    )
+    g = nx.Graph(g)
+    g.remove_edges_from(nx.selfloop_edges(g))
+    groups = sorted({frozenset(g.nodes[v]["community"]) for v in g}, key=min)
+    label = {v: k for k, grp in enumerate(groups) for v in grp}
+    for v in g:
+        g.nodes[v].clear()
+        g.nodes[v]["community"] = label[v]
+    return g
+
+
 def power_law(n: int, m: int, seed: int) -> nx.Graph:
     """Barabasi-Albert random power-law graph (Chapter 5)."""
     return nx.barabasi_albert_graph(n, m, seed=seed)
@@ -203,7 +223,10 @@ def write(name: str, g: nx.Graph, labels: bool = False) -> tuple[int, int]:
     g = nx.convert_node_labels_to_integers(g, ordering="sorted")
     h = nx.Graph()
     for v in g.nodes:
-        h.add_node(f"n{v}", **({"label": f"v{v + 1}"} if labels else {}))
+        attrs: dict[str, str | int] = {"label": f"v{v + 1}"} if labels else {}
+        if "community" in g.nodes[v]:  # ground truth for community-separation metrics
+            attrs["community"] = int(g.nodes[v]["community"])
+        h.add_node(f"n{v}", **attrs)
     h.add_edges_from((f"n{u}", f"n{v}") for u, v in g.edges)
     nx.write_graphml(h, GRAPHS / f"{name}.graphml")
     return h.number_of_nodes(), h.number_of_edges()
@@ -311,6 +334,7 @@ def jobs(rng: random.Random, large: bool) -> list[Job]:
         ("Coarsening", "binary_tree_1023", lambda: nx.balanced_tree(2, 9), False),
         ("Coarsening", "caterpillar_500", lambda: caterpillar(100, 4), False),
         ("Coarsening", "grid30_pendants", lambda: grid_with_pendants(30, 0.3, leafy), False),
+        ("Communities", "lfr_1000", lambda: lfr(1000, 0.06, 1), False),
     ]
     if large:
         out += [

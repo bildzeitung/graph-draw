@@ -69,6 +69,10 @@ def place_leaves(
             others[a].append(b)
         if b in others and hub_of[a] < 0:
             others[b].append(a)
+    if pos.shape[1] != 2:  # 3D and up: spread leaves evenly-ish over a sphere around the hub
+        for hub, leaves in leaves_by_hub.items():
+            pos[leaves] = pos[hub] + radius * random_unit_vectors(rng, len(leaves), pos.shape[1])
+        return pos
     for hub, leaves in leaves_by_hub.items():
         k = len(leaves)
         nbrs = others[hub]
@@ -97,5 +101,6 @@ def separate_coincident(pos: np.ndarray, edge_strut: float, rng: np.random.Gener
     if shared.any():
         k = int(shared.sum())
         pos = pos.copy()
-        pos[shared] += random_unit_vectors(rng, k) * rng.uniform(0.05, 0.25, size=(k, 1)) * edge_strut
+        offset = random_unit_vectors(rng, k, pos.shape[1])
+        pos[shared] += offset * rng.uniform(0.05, 0.25, size=(k, 1)) * edge_strut
     return pos

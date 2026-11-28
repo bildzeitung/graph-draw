@@ -65,6 +65,10 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `interlevel_scale` | ω. The strut length on level k is ω^k·L_β, §3.9 | 1.0 |
 | `coarsest_size` | Coarsening stops below this many vertices, §3.7 | 5 |
 | `coarsening` | `"walshaw"` (§3.7), or `"pruned"`: collapse leaves into their neighbours before matching. Better and faster on trees and leaf-heavy graphs; see [`docs/coarsening/`](docs/coarsening/README.md) | `"walshaw"` |
+| `strut_sampling` | Neighbour-of-neighbour struts: `"all"` (thesis), or Benson's sparsifiers `"cap"` (best for clustered graphs) and `"round_robin"` (best for meshes); see [`docs/benson/`](docs/benson/README.md) | `"all"` |
+| `strut_alpha` | Sparsifiers keep about max(1, α·degree) struts per vertex | 1.0 |
+| `tolerance` | > 0 stops a level's iterations once mean movement < tolerance × strut length (`iterations` becomes a maximum). Tested and found unhelpful | 0 |
+| `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random |
 
 The thesis gives two good tuning scenarios (§3.9, ch. 5):
@@ -165,7 +169,18 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 ## Gallery
 
-[`docs/gallery/`](docs/gallery/README.md) shows default and best-found layouts side by side: crack drawn with 0 crossings, the Sierpinski fractal emerging at ω 2.0, a 9,331-vertex tree under pruned coarsening, and finan512 as a cautionary case.
+[`docs/gallery/`](docs/gallery/README.md) shows default and best-found layouts side by side: crack drawn with 0 crossings, the Sierpinski fractal emerging at ω 2.0, a 9,331-vertex tree under pruned coarsening, and finan512's ring of linked blocks.
+
+## Benson's extensions (2019–2020)
+
+[`docs/benson/`](docs/benson/README.md) implements and tests the ideas in Maurice Benson's emails:
+- repulsion-strut sparsification (`strut_sampling`, `strut_alpha`)
+- a stopping tolerance (`tolerance`)
+- weighted energies, including local Kamada–Kawai (`elastic_weight`, `edge_strut_weight`, `strut_weight`)
+- 3D layouts
+- shape-based quality and stress metrics
+
+The most useful finding: with ω around 1.5, centroid repulsion can be switched off, and that gives the best mesh layouts seen so far.
 
 ## Research program
 
