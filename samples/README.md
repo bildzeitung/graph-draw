@@ -82,9 +82,9 @@ What the script does to each graph:
 
 Downloads are cached in `samples/.cache/anvaka/`. The GraphML files go to `samples/graphs/anvaka/`, which git ignores, together with `manifest.csv`, which lists each graph's picker group, source and licence, sizes, dropped vertices and the meaning of its community label. Pass graph names to fetch only some, `--list` to see them all, or `--force` to download again. Analysis code finds the graphs as `anvaka/<name>`.
 
-**Smoke test (Nov 28, 2026):** at the default settings, 76 of the 77 graphs lay out. Most take well under a second. `gen_ba100k` takes 42 s, `bench_megaStars` 7 s, and `gen_ba20k` 5 s.
+**Smoke test (Nov 28, 2026):** at the default settings, all 77 graphs lay out. Most take well under a second. `bench_npmMix4` takes 69 s (2–3 s with cap sampling), `gen_ba100k` 42 s, `bench_megaStars` 7 s and `gen_ba20k` 5 s.
 
-The exception is `bench_npmMix4` (7 000 vertices, one hub of degree 5 334), which fails with a `LayoutError`. Coarsening stalls on it and makes 169 levels: 555 degree-2 vertices are joined only to two hubs, and matching merges each hub with just one neighbour per level, so excess ω makes strut lengths span 10³⁰. This is a coarsening weakness that the thesis graphs never showed.
+`bench_npmMix4` first failed with a `LayoutError`. Coarsening stalled on vertices hanging between two hubs, and two-hop matching now fixes that ([`docs/coarsening/`](../docs/coarsening/README.md)).
 
 ## Configs (`configs/`)
 

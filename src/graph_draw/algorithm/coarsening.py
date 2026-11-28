@@ -4,6 +4,13 @@ The pruned variant first collapses every leaf (degree-1 vertex) into its
 neighbour, then matches the remaining vertices as Walshaw does. Trees and
 other leaf-heavy graphs then coarsen a whole layer of leaves per level instead
 of one pair at a time.
+
+Matching stalls where many vertices hang between the same few hubs: a hub
+matches one neighbour per level, so K_{2,n}-like structure (packages that
+depend on the same two libraries) shrinks by a vertex or two per level. When a
+pruned level shrinks by less than ``1 - STALL_RATIO``, the leftover unmatched
+vertices are paired two hops apart, through a shared neighbour, as METIS does
+(Karypis and Kumar's two-hop matching). Levels that do not stall are unchanged.
 """
 
 from __future__ import annotations
@@ -13,6 +20,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from .graph_ops import orient
+
+STALL_RATIO = 0.75
+"""A pruned level keeping more than this fraction of its vertices gets two-hop matching."""
 
 
 @dataclass
@@ -56,7 +66,9 @@ def coarsen(level: Level, rng: np.random.Generator, prune: bool = False) -> Leve
     With ``prune``, every leaf is first assigned to its neighbour (its hub), and
     a hub and all its leaves become one coarse vertex. Hubs and leaves take no
     further part in the matching, so each coarse vertex is a single vertex, a
-    matched pair, or a hub with its leaves (recorded in ``level.hub_of``).
+    matched pair, or a hub with its leaves (recorded in ``level.hub_of``). If
+    that leaves more than ``STALL_RATIO`` of the vertices, unmatched vertices
+    that share a neighbour are paired too (``two_hop_pairs``).
 
     Contract: given a simple connected graph, this sets ``level.coarse_of`` (the
     fine -> coarse vertex mapping used by interpolation) and returns a coarse
@@ -107,12 +119,51 @@ def coarsen(level: Level, rng: np.random.Generator, prune: bool = False) -> Leve
         coarse_weights.append(w)
         nc += 1
 
+    coarse_w = np.asarray(coarse_weights, dtype=np.float64)
+    if prune and nc > STALL_RATIO * n:
+        pairs = two_hop_pairs(adj, coarse_of, nc, rng)
+        if len(pairs):
+            coarse_of[pairs[:, 1]] = coarse_of[pairs[:, 0]]
+            kept, coarse_of = np.unique(coarse_of, return_inverse=True)
+            nc = len(kept)
+            coarse_w = np.bincount(coarse_of, weights=weights, minlength=nc)
+
     level.coarse_of = coarse_of
-    return Level(
-        n=nc,
-        edges=coarse_edges(coarse_of[level.edges]),
-        weights=np.asarray(coarse_weights, dtype=np.float64),
-    )
+    return Level(n=nc, edges=coarse_edges(coarse_of[level.edges]), weights=coarse_w)
+
+
+def two_hop_pairs(
+    adj: list[list[int]], coarse_of: np.ndarray, nc: int, rng: np.random.Generator
+) -> np.ndarray:
+    """Pairs ``(v, u)`` of unmatched vertices with a common neighbour, each vertex in one pair at most.
+
+    A vertex is unmatched when it is alone in its coarse vertex (hubs always
+    have leaves with them). Common neighbours are visited in random order, and
+    each pairs off its still unmatched neighbours, visited in random order too.
+    The cost is the sum of the unmatched vertices' degrees.
+    """
+    alone = np.bincount(coarse_of, minlength=nc)[coarse_of] == 1
+    order = rng.permutation(len(coarse_of))
+    rank = np.empty_like(order)
+    rank[order] = np.arange(len(order))
+    via: dict[int, list[int]] = {}
+    for v in np.flatnonzero(alone)[np.argsort(rank[alone])].tolist():
+        for w in adj[v]:
+            via.setdefault(w, []).append(v)
+    free = alone.copy()
+    pairs: list[tuple[int, int]] = []
+    for w in sorted(via, key=lambda w: rank[w]):
+        waiting = -1
+        for v in via[w]:
+            if not free[v]:
+                continue
+            if waiting < 0:
+                waiting = v
+            else:
+                pairs.append((waiting, v))
+                free[waiting] = free[v] = False
+                waiting = -1
+    return np.array(pairs, dtype=np.int64).reshape(-1, 2)
 
 
 def build_hierarchy(

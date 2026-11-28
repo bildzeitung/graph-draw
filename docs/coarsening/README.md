@@ -53,6 +53,22 @@ Best is the lowest mean over the five settings.
 - **Leaf placement matters.** A first version spread leaves around the full circle. Fanning them into the widest gap cut crossings at short iteration budgets: grid30_pendants at ω 2.0, 5 iterations fell from 126 to 2. It also brought the caterpillar back in line with Walshaw.
 - **Crossings undersell the difference.** The random and binary trees have similar crossing counts under both schemes, but the pictures show Walshaw collapsing them into near-straight lines and pruning showing their branching. That's another argument for quality measures beyond crossings (research program 2.6).
 
+## Two-hop matching for vertices between hubs (Nov 28, 2026)
+
+The anvaka corpus ([`samples/README.md`](../../samples/README.md)) found a graph that pruned coarsening could not handle. bench_npmMix4 (7,000 vertices) failed with a `LayoutError`. One hub has degree 5,334, and by level 20, 555 of 874 vertices have degree 2 and are joined only to hubs. A hub matches one neighbour per level, so those vertices go away one or two at a time. The hierarchy grew to 169 levels, and ω 1.5 over 169 levels makes strut lengths span 10³⁰. Walshaw coarsening is worse still: it makes 2,266 levels.
+
+**The fix** is METIS's two-hop matching. When a pruned level keeps more than 75% of its vertices (`STALL_RATIO`), vertices still unmatched after the matching step are paired through a shared neighbour. Each common neighbour, visited in random order, pairs off its unmatched neighbours. A pair is two vertices, as in matching, so interpolation needs no change: it already puts each vertex of a pair at the mean of its neighbours.
+
+| Graph | Levels before | Levels after | Mean crossings, 10 seeds (before → after) | Stress |
+|---|---:|---:|---|---|
+| bench_npmMix4 | 169 (LayoutError) | 14 | lays out | |
+| ss_Harvard500 | 16 | 13 | 41,918 → 42,371 | 0.169 → 0.169 |
+| ss_lp_ship12s | 14 | 12 | 588,230 → 606,480 (± 11–15 k) | 0.170 → 0.171 |
+| ss_tols2000 | 8 | 6 | 224,612 → 224,623 | 0.183 → 0.182 |
+
+- **Only stalled levels change:** no other graph in the anvaka corpus, the thesis samples or the real-world set triggers it at seed 0. None of the study graphs triggers it over 10 seeds, so earlier results reproduce exactly. On the three mildly stalled graphs the difference is within noise.
+- **npmMix4 is slow with all struts.** At the default settings (all struts) it takes 69 s: the hub's 5,334 neighbours give on the order of 14 million neighbour-of-neighbour struts. They also push the neighbours into a large disc. With `strut_sampling = "cap"` it takes 2–3 s. This is the hub trade-off already found in [`docs/sampling3d/`](../sampling3d/README.md), not a coarsening problem.
+
 ## Reproducing
 
 ```bash

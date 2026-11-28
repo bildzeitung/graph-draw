@@ -77,7 +77,7 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `interlevel_mode` | How ω is set per level: `"fixed"` (ω everywhere), `"vertices"` (vertex ratio between levels, §6.1), `"diameter"` (diameter ratio, Hu), or `"excess"` (ω, raised on levels where pruning collapsed leaves). `excess` is best on trees and identical to `fixed` on graphs without leaves; see [`docs/omega/`](docs/omega/README.md) | `"excess"` | `"fixed"` |
 | `interlevel_exponent` | Exponent p: `excess` uses ω·max(1, ratio/2)^p, `vertices` and `diameter` use ratio^p | 1.0 | 1.0 |
 | `coarsest_size` | Coarsening stops below this many vertices, §3.7 | 5 | 5 |
-| `coarsening` | `"walshaw"` (§3.7), or `"pruned"`: collapse leaves into their neighbours before matching. Better and faster on trees and leaf-heavy graphs, identical on graphs without leaves; see [`docs/coarsening/`](docs/coarsening/README.md) | `"pruned"` | `"walshaw"` |
+| `coarsening` | `"walshaw"` (§3.7), or `"pruned"`: collapse leaves into their neighbours before matching, and pair vertices two hops apart when matching stalls (vertices between hubs). Better and faster on trees and leaf-heavy graphs, identical on graphs without leaves; see [`docs/coarsening/`](docs/coarsening/README.md) | `"pruned"` | `"walshaw"` |
 | `strut_sampling` | Neighbour-of-neighbour struts: `"all"` (thesis), or Benson's sparsifiers `"cap"` (best for clustered graphs) and `"round_robin"` (best for meshes); see [`docs/benson/`](docs/benson/README.md) | `"all"` | `"all"` |
 | `strut_alpha` | Sparsifiers keep about max(1, α·degree) struts per vertex | 1.0 | 1.0 |
 | `tolerance` | > 0 stops a level's iterations once mean movement < tolerance × strut length (`iterations` becomes a maximum). Tested and found unhelpful | 0 | 0 |

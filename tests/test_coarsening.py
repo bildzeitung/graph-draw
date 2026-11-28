@@ -125,3 +125,55 @@ def test_leaves_fan_into_the_widest_gap():
     # The widest gap runs from north round through west and south to east: leaves land west/south-west.
     assert (out[3:, 0] < 0).any() and (out[3:, 1] < 0).any()
     assert np.allclose(out[:3], pos[:3])
+
+
+# --------------------------------------------------------------------------- two-hop matching
+
+
+def _between_hubs(hubs: int, middle: int) -> nx.Graph:
+    """``middle`` degree-2 vertices, each joined to a pair of ``hubs`` hubs: matching alone stalls."""
+    g = nx.Graph()
+    for k in range(middle):
+        a, b = k % hubs, (k // hubs + k + 1) % hubs
+        g.add_edges_from([(hubs + k, a), (hubs + k, b if b != a else (a + 1) % hubs)])
+    return g
+
+
+def test_two_hop_matching_unsticks_vertices_between_hubs():
+    g = nx.convert_node_labels_to_integers(nx.complete_bipartite_graph(2, 300))
+    walshaw = build_hierarchy(302, _edges(g), 5, np.random.default_rng(0))
+    pruned = build_hierarchy(302, _edges(g), 5, np.random.default_rng(0), prune=True)
+    assert len(walshaw) > 100  # one hub-neighbour pair per level
+    assert len(pruned) <= 12
+    for fine, coarse in pairwise(pruned):
+        h = nx.Graph(fine.edges.tolist())
+        for group in _groups(fine):
+            assert len(group) <= 2
+            if len(group) == 2:  # matched along an edge, or two hops apart through a shared neighbour
+                u, v = group
+                assert h.has_edge(u, v) or set(h[u]) & set(h[v])
+        assert coarse.weights.sum() == fine.weights.sum()
+        c = nx.Graph(coarse.edges.tolist())
+        c.add_nodes_from(range(coarse.n))
+        assert nx.is_connected(c)
+
+
+def test_vertices_between_hubs_lay_out():
+    from graph_draw import LayoutConfig, layout_graph
+
+    g = _between_hubs(6, 600)  # was a LayoutError: 100+ levels overflow the strut lengths
+    d = layout_graph(g, LayoutConfig(seed=0))
+    assert np.isfinite(d.positions).all()
+
+
+def test_two_hop_matching_leaves_levels_that_do_not_stall_alone(monkeypatch):
+    from graph_draw.algorithm import coarsening
+
+    def fail(*args):
+        raise AssertionError("two-hop matching ran on a level that did not stall")
+
+    monkeypatch.setattr(coarsening, "two_hop_pairs", fail)
+    for g in (nx.grid_2d_graph(30, 30), nx.balanced_tree(3, 6), nx.barabasi_albert_graph(500, 2, seed=1)):
+        g = nx.convert_node_labels_to_integers(g)
+        for seed in range(3):
+            build_hierarchy(g.number_of_nodes(), _edges(g), 5, np.random.default_rng(seed), prune=True)

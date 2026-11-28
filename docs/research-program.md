@@ -148,7 +148,7 @@ Most comparisons used 3–5 seeds, so differences under about 10–20% are noise
 
 **Partly done:** the Benson headline results hold with 10 seeds. Cap sampling raises community separation from 0.26 to 0.40 and from 0.21 to 0.39, and centroid 0 wins on the meshes. On crack, centroid 0 needs strut factor 4 and 100 iterations to avoid occasional folds.
 
-**A broader corpus (Nov 28, 2026):** `samples/download_anvaka.py` fetches the 77 graphs of [anvaka's library comparison](https://github.com/anvaka/graph-drawing-libraries): named real networks, SuiteSparse matrices grouped by shape, and the ngraph.forcelayout layout benchmark ([`samples/README.md`](../samples/README.md)). Conclusions can now be checked on many more graph families than the 23 of the ω study. At the defaults 76 of the 77 lay out. bench_npmMix4 does not: coarsening stalls on its degree-2 vertices between two hubs, and makes 169 levels.
+**A broader corpus (Nov 28, 2026):** `samples/download_anvaka.py` fetches the 77 graphs of [anvaka's library comparison](https://github.com/anvaka/graph-drawing-libraries): named real networks, SuiteSparse matrices grouped by shape, and the ngraph.forcelayout layout benchmark ([`samples/README.md`](../samples/README.md)). Conclusions can now be checked on many more graph families than the 23 of the ω study. At first bench_npmMix4 did not lay out: coarsening stalled on its degree-2 vertices between two hubs and made 169 levels. Two-hop matching on stalled levels fixed it (14 levels), leaving every study graph unchanged ([`docs/coarsening/`](coarsening/README.md)). All 77 now lay out.
 
 ### 2.9 Graph-adaptive strut sampling
 
