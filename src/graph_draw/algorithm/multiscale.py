@@ -12,7 +12,15 @@ from ..config import LayoutConfig
 from .coarsening import Level, build_hierarchy
 from .graph_ops import adjacency_matrix
 from .interpolation import interpolate
-from .leafdiscs import disc_radii, leaf_hubs, place_on_rings, room
+from .leafdiscs import (
+    column_half_lengths,
+    disc_radii,
+    leaf_hubs,
+    place_on_rings,
+    place_twins,
+    room,
+    twin_reps,
+)
 from .leafdiscs import edge_lengths as disc_edge_lengths
 from .longrange import LongRange
 from .smoothing import smooth
@@ -148,7 +156,7 @@ def _smooth_level(
     edge_lengths: np.ndarray | None = None,
 ) -> np.ndarray:
     """Choose the struts of one level and smooth it."""
-    struts = choose_struts(n, edges, cfg.strut_sampling, cfg.strut_alpha, rng)
+    struts = choose_struts(n, edges, cfg.strut_sampling, cfg.strut_alpha, rng, cfg.hub_degree, cfg.hub_struts)
     far = None
     if cfg.long_range_samples > 0 and n > 3:
         far = LongRange(
@@ -240,22 +248,36 @@ def layout_connected(
         iterations = schedule(k, top, level) if schedule else cfg.iterations
         watch = (lambda i, p, k=k, level=level: observer(k, level, i, p)) if observer else None
         hub_of = leaf_hubs(level.n, level.edges) if cfg.leaf_discs else None
-        if hub_of is not None and (hub_of >= 0).any():
-            # Leaf discs: smooth the vertices that are not leaves, then put the leaves on rings.
+        rep_of = twin_reps(level.n, level.edges, hub_of) if hub_of is not None and cfg.twin_fans else None
+        leaves = hub_of is not None and bool((hub_of >= 0).any())
+        twins = rep_of is not None and bool((rep_of >= 0).any())
+        if hub_of is not None and (leaves or twins):
+            # Leaf discs: smooth the vertices that are not leaves (or twins), then put the leaves on
+            # rings (and the twins in columns).
             rho = disc_radii(level.n, level.edges, hub_of, edge_len, cfg.leaf_spacing, dims_k)
-            core = np.flatnonzero(hub_of < 0)
+            keep = hub_of < 0
+            spacing = cfg.leaf_spacing * edge_len
+            column = np.zeros(level.n)
+            if rep_of is not None and twins:
+                keep &= rep_of < 0
+                column = column_half_lengths(level.n, rep_of, spacing)
+            core = np.flatnonzero(keep)
             index = np.full(level.n, -1, dtype=np.int64)
             index[core] = np.arange(len(core))
             core_edges = index[level.edges]
             core_edges = core_edges[(core_edges >= 0).all(axis=1)]
             extra = (rho - edge_len)[core]
+            lengths = disc_edge_lengths(len(core), core_edges, extra, edge_len)
             core_pos = _smooth_level(
                 cfg, pos[core], len(core), core_edges, iterations, edge_len, nn_len, c_len, rng, watch,
-                extra=extra, edge_lengths=disc_edge_lengths(len(core), core_edges, extra, edge_len),
+                extra=extra + column[core], edge_lengths=lengths,
             )  # fmt: skip
             pos = pos.copy()
             pos[core] = core_pos
-            pos = place_on_rings(pos, hub_of, level.edges, room(pos, core, rho), rng)
+            if rep_of is not None and twins:
+                pos = place_twins(pos, rep_of, level.edges, spacing, core, rng)
+            if leaves:
+                pos = place_on_rings(pos, hub_of, level.edges, room(pos, core, rho), rng)
             pos -= pos.mean(axis=0)
         else:
             pos = _smooth_level(

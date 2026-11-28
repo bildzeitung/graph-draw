@@ -16,6 +16,12 @@ subset, both balancing a vertex's struts against its degree:
 
 Both are compiled with Numba when it is installed (``_struts_numba``), with
 identical results; the pure-Python versions below are the reference.
+
+``hub_degree`` thins struts only round very high-degree vertices (hubs). Pairs
+at distance 2 through an ordinary vertex keep their struts. A hub's neighbours
+are put in a random cycle, and each is strutted to the next ``hub_struts`` of
+them, instead of to all the others: about hub_struts x degree struts in place
+of degree^2 / 2. The all-pairs list through a hub is never built.
 """
 
 from __future__ import annotations
@@ -37,6 +43,43 @@ def _kernels() -> Any:
     except ImportError:
         return None
     return _struts_numba
+
+
+def hub_thinned_pairs(
+    n: int, edges: np.ndarray, hub_degree: int, hub_struts: int, rng: np.random.Generator
+) -> np.ndarray:
+    """Distance-2 pairs through ordinary vertices, plus a cycle sample round each hub."""
+    import scipy.sparse as sp
+
+    from .graph_ops import adjacency_matrix
+
+    if len(edges) == 0:
+        return np.zeros((0, 2), dtype=np.int64)
+    degree = np.bincount(edges.ravel(), minlength=n)
+    hubs = np.flatnonzero(degree > hub_degree)
+    a = adjacency_matrix(n, edges)
+    keep = np.ones(n, dtype=bool)
+    keep[hubs] = False
+    through = a[:, keep]  # paths v - m - w with an ordinary middle vertex m
+    a2 = (through @ through.T).tocsr()
+    a2.setdiag(0)
+    a2.eliminate_zeros()
+    a2 = a2 - a2.multiply(a)
+    a2.eliminate_zeros()
+    upper = sp.triu(a2, k=1).tocoo()
+    parts = [np.column_stack([upper.row, upper.col]).astype(np.int64)]
+    for h in hubs.tolist():
+        ring = a.indices[a.indptr[h] : a.indptr[h + 1]].astype(np.int64)
+        ring = ring[rng.permutation(len(ring))]
+        for step in range(1, min(hub_struts, len(ring) // 2) + 1):
+            parts.append(np.column_stack([ring, np.roll(ring, -step)]))
+    pairs = orient(np.concatenate(parts))
+    pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+    pairs = np.unique(pairs, axis=0)
+    # Hub samples can land on edges; those already have edge struts.
+    is_edge = np.asarray(a[pairs[:, 0], pairs[:, 1]]).ravel() > 0
+    out: np.ndarray = pairs[~is_edge]
+    return out
 
 
 def cap_struts(
@@ -170,10 +213,23 @@ def _round_robin_compiled(
 
 
 def choose_struts(
-    n: int, edges: np.ndarray, scheme: str, alpha: float, rng: np.random.Generator
+    n: int,
+    edges: np.ndarray,
+    scheme: str,
+    alpha: float,
+    rng: np.random.Generator,
+    hub_degree: int = 0,
+    hub_struts: int = 4,
 ) -> np.ndarray:
-    """The neighbour-of-neighbour struts for one level under ``scheme``."""
+    """The neighbour-of-neighbour struts for one level under ``scheme``.
+
+    With ``scheme`` "all" and ``hub_degree`` > 0, struts through vertices of
+    degree above ``hub_degree`` are thinned (``hub_thinned_pairs``).
+    """
     if scheme == "all":
+        degree = np.bincount(edges.ravel(), minlength=n) if len(edges) else np.zeros(n, dtype=np.int64)
+        if hub_degree > 0 and int(np.max(degree, initial=0)) > hub_degree:
+            return hub_thinned_pairs(n, edges, hub_degree, hub_struts, rng)
         return neighbour_of_neighbour_pairs(n, edges)
     degree = np.bincount(edges.ravel(), minlength=n)
     if scheme == "cap":

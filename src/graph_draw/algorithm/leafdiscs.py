@@ -28,6 +28,96 @@ import numpy as np
 
 from .graph_ops import random_unit_vectors
 
+# Twin fans (``twin_fans``): degree-2 vertices whose two neighbours are the same pair of vertices of
+# degree >= 3 ("twins between hubs") are smoothed as one representative. The others then go in a
+# column through it, perpendicular to the line between the two neighbours, where the group's edges
+# cannot cross each other. In the smoothing the representative's struts are lengthened by half the
+# column, as a disc's are by its radius.
+
+
+def twin_reps(n: int, edges: np.ndarray, hub_of: np.ndarray) -> np.ndarray:
+    """For each twin that is not its group's representative, the representative (lowest id); else -1."""
+    rep_of = np.full(n, -1, dtype=np.int64)
+    deg = np.bincount(edges.ravel(), minlength=n)
+    cand = (deg == 2) & (hub_of < 0)
+    if not cand.any():
+        return rep_of
+    a, b = edges[:, 0], edges[:, 1]
+    ends = np.concatenate([np.column_stack([a, b])[cand[a]], np.column_stack([b, a])[cand[b]]])
+    ends = ends[np.lexsort((ends[:, 1], ends[:, 0]))]  # each candidate's two rows, neighbours ascending
+    v, p, q = ends[0::2, 0], ends[0::2, 1], ends[1::2, 1]
+    ok = (deg[p] >= 3) & (deg[q] >= 3)  # so no twin's neighbour is itself a twin
+    v, p, q = v[ok], p[ok], q[ok]
+    if len(v) == 0:
+        return rep_of
+    _, group = np.unique(np.column_stack([p, q]), axis=0, return_inverse=True)
+    group = group.ravel()
+    _, first = np.unique(group, return_index=True)  # v ascends, so the first member is the lowest id
+    rep = v[first][group]
+    moved = rep != v
+    rep_of[v[moved]] = rep[moved]
+    return rep_of
+
+
+def column_half_lengths(n: int, rep_of: np.ndarray, spacing: float) -> np.ndarray:
+    """Half the length of each representative's column (k others at ``spacing``: k x spacing / 2), else 0."""
+    k = np.bincount(rep_of[rep_of >= 0], minlength=n).astype(np.float64)
+    out: np.ndarray = 0.5 * spacing * k
+    return out
+
+
+def place_twins(
+    pos: np.ndarray,
+    rep_of: np.ndarray,
+    edges: np.ndarray,
+    spacing: float,
+    core: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Put each group's twins in a column through its representative, across the line between the hubs.
+
+    The twins alternate sides, ``spacing`` apart, closer if the column would come within half the
+    distance from the representative to the nearest core vertex other than its two hubs.
+    """
+    from scipy.spatial import KDTree
+
+    pos = pos.copy()
+    members: dict[int, list[int]] = {}
+    for t in np.flatnonzero(rep_of >= 0).tolist():
+        members.setdefault(int(rep_of[t]), []).append(t)
+    hubs: dict[int, list[int]] = {r: [] for r in members}
+    a, b = edges[:, 0], edges[:, 1]
+    is_rep = np.zeros(len(pos), dtype=bool)
+    is_rep[list(members)] = True
+    for x, y in np.concatenate(
+        [np.column_stack([a, b])[is_rep[a]], np.column_stack([b, a])[is_rep[b]]]
+    ).tolist():
+        hubs[x].append(y)
+    reps = np.array(sorted(members), dtype=np.int64)
+    tree = KDTree(pos[core])
+    k = min(3, len(core))
+    dist, idx = tree.query(pos[reps], k=k)
+    dist, idx = dist.reshape(len(reps), k), core[idx.reshape(len(reps), k)]
+    dims = pos.shape[1]
+    for row, r in enumerate(reps.tolist()):
+        h0, h1 = hubs[r]
+        near = [d for d, j in zip(dist[row], idx[row], strict=True) if j not in (r, h0, h1)]
+        room_r = 0.5 * near[0] if near else np.inf
+        twins = members[r]
+        per_side = (len(twins) + 1) // 2
+        step = min(spacing, room_r / per_side)
+        axis = pos[h1] - pos[h0]
+        if dims == 2:
+            w = np.array([-axis[1], axis[0]])
+        else:
+            w = np.cross(axis, rng.normal(size=dims)) if dims == 3 else rng.normal(size=dims)
+        norm = float(np.linalg.norm(w))
+        w = w / norm if norm > 0 else random_unit_vectors(rng, 1, dims)[0]
+        j = np.arange(len(twins))
+        offset = step * ((j // 2) + 1) * np.where(j % 2 == 0, 1.0, -1.0)
+        pos[twins] = pos[r] + offset[:, None] * w
+    return pos
+
 
 def leaf_hubs(n: int, edges: np.ndarray) -> np.ndarray:
     """The hub of every leaf (degree-1 vertex), else -1. Graphs of two vertices or fewer have no hubs."""

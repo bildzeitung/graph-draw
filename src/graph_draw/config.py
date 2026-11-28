@@ -76,6 +76,13 @@ class LayoutConfig:
     # neighbours sit leaf_spacing edge lengths apart on a ring around it; then put the leaves on the rings.
     leaf_discs: bool = True
     leaf_spacing: float = 0.25
+    # Twin fans (with leaf discs): degree-2 vertices between the same two hubs are smoothed as one
+    # and drawn as a column across the line between the hubs.
+    twin_fans: bool = False
+    # Thin struts only round hubs (with strut_sampling "all"): a vertex of degree above hub_degree
+    # gets a random cycle of hub_struts struts per neighbour instead of all pairs. 0 turns it off.
+    hub_degree: int = 0
+    hub_struts: int = 4
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -94,6 +101,10 @@ class LayoutConfig:
             raise ValueError("layout.seed must be >= 0")
         if self.strut_sampling not in SAMPLING_SCHEMES:
             raise ValueError(f"layout.strut_sampling must be one of {', '.join(SAMPLING_SCHEMES)}")
+        if self.hub_degree < 0:
+            raise ValueError("layout.hub_degree must be >= 0")
+        if self.hub_struts < 1:
+            raise ValueError("layout.hub_struts must be >= 1")
         if self.long_range_samples < 0:
             raise ValueError("layout.long_range_samples must be >= 0")
         if self.long_range_pivots < 1:
@@ -145,6 +156,9 @@ PRESETS: dict[str, dict[str, Any]] = {
         "long_range_pivots": 16,
         "leaf_discs": False,
         "leaf_spacing": 1.0,
+        "twin_fans": False,
+        "hub_degree": 0,
+        "hub_struts": 4,
     },
 }
 
@@ -320,6 +334,9 @@ long_range_mode = "push"   # or "spring": also pull pairs drawn too far apart
 long_range_pivots = 16     # pivots for estimating graph distances on large levels
 leaf_discs = true          # lay hubs and their leaves out as discs (leaves skip smoothing); false: thesis
 leaf_spacing = 0.25        # leaf discs: neighbours this many edge lengths apart on a hub's ring
+twin_fans = false          # with leaf discs: draw degree-2 vertices between the same two hubs as a column
+hub_degree = 0             # > 0: thin struts round vertices of higher degree (all-struts sampling only)
+hub_struts = 4             # hub thinning: struts per hub neighbour, in a random cycle
 # seed = 42                # set for reproducible layouts
 
 [render]

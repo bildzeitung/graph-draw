@@ -87,9 +87,69 @@ Largest gains, all struts → leaf discs, mean of 3 seeds:
   - On stars of stars the discs are exactly the intended drawing, where all struts shrink each star to a dot.
   - In crowded cores (EVA, the 6-ary tree) the half-distance cap keeps discs small. Crossings fall, but stars no longer read as balls of leaves. A larger `leaf_spacing` does not help there: the cap, not ρ, sets the size.
 
+## Twin fans: twins between hubs (Nov 28, 2026)
+
+bench_npmMix4 is still slow with leaf discs. Leaves touch 63% of its 15.2 M struts, but many of the rest come from degree-2 vertices hanging between the same two hubs: "twins", with identical neighbourhoods. `twin_fans = true` (with leaf discs) treats them like leaves:
+
+1. **Group the twins.** Degree-2 vertices whose two neighbours both have degree ≥ 3 are grouped by that neighbour pair. The degree bound means no twin is next to another twin.
+2. **Smooth one per group.** The lowest-numbered twin stays in the core, which keeps the two hubs connected. Its struts are lengthened by half the column's length, k × s / 2 for k other twins at spacing s (`leaf_spacing`), as a disc's are by its radius. The others skip smoothing.
+3. **Place the rest in a column.** The other twins go through the kept twin, across the line between the two hubs, alternating sides. Every path hub–twin–hub then lies on its own side of the bisector, so the group's edges cannot cross each other. The column is shortened where it would come within half the distance from the kept twin to the nearest other core vertex. In 3D the column runs along a random direction perpendicular to the hubs' axis.
+
+Twins are rare outside a few graphs. They touch 40% of npmMix4's struts after leaf discs, 27% of Harvard500's and 15% of gams30a's, and under 10% everywhere else. On a triangle with 297 twins between its corners, twin fans take the drawing from 11,518 crossings to 0.
+
+On the corpora, the current defaults with and without twin fans, 3 seeds:
+
+| Corpus | Setting | Crossings | Stress | RNG | kNN | Community | Balanced | Time |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| anvaka | leaf discs (default) | 1.01 | 1.00 | 1.01 | 1.01 | 1.00 | 1.01 | 1.00× |
+| anvaka | + twin fans | 1.01 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.98× |
+| study | leaf discs (default) | 1.05 | 1.00 | 1.00 | 1.00 | 1.00 | 1.01 | 1.00× |
+| study | + twin fans | 1.02 | 1.00 | 1.00 | 1.00 | 1.00 | 1.01 | 1.01× |
+
+- **Gains:**
+  - gams30a: 3,968 → 2,481 crossings.
+  - Sierpinski 3282: 89 → 59, recovering half of the leaf-disc regression. sierpinski_06 goes from 19 to 6.
+  - cis_n4c6_b15 −13%, CSphd −9%, 1138_bus and starOfStars −5%.
+  - npmMix4: stress 0.302 → 0.283, crossings −2%, and 47 s → 32 s (timed during the study, on a loaded machine).
+- **Losses:**
+  - barth5 +12%.
+  - EVA and countries +7–8%.
+  - grid50_edges_removed_30: 7 → 14 crossings.
+  - add32 +3–4%.
+- **npmMix4 stays slow.** About 3.4 M struts remain among the big hub's other neighbours, which have mixed degrees. Twins can't remove them; something like thinning struts only round vertices of very high degree would be needed.
+
+The overall change is within a percent or two either way, so twin fans stay an option, off by default (`twin_fans = true` to use them).
+
+## Thinning struts round hubs (Nov 28, 2026)
+
+Twin fans left npmMix4 slow. About 3.4 M struts remain among the 5,334 neighbours of its biggest hub, and those neighbours are neither leaves nor twins. `hub_degree = D` (with all struts) thins struts only round vertices of degree above D:
+- **Ordinary pairs keep their struts:** a pair at distance 2 through an ordinary vertex is strutted as before.
+- **Hubs get a sample:** a hub's neighbours are put in a random cycle, and each is strutted to the next `hub_struts` (c, default 4) of them. That is about c × degree struts instead of degree²/2.
+- **The all-pairs list is never built.** Struts are computed through ordinary vertices only, and the samples are added on top.
+
+The current defaults against thresholds 128 and 256, 3 seeds:
+
+| Corpus | Setting | Crossings | Stress | RNG | kNN | Balanced | Time |
+|---|---|---:|---:|---:|---:|---:|---:|
+| anvaka | leaf discs (default) | **1.00** | 1.00 | 1.00 | 1.00 | **1.00** | 1.00× |
+| anvaka | hub_degree 128 | 1.09 | 1.01 | 1.03 | 1.03 | 1.04 | 0.94× |
+| anvaka | hub_degree 256 | 1.07 | 1.00 | 1.02 | 1.02 | 1.03 | 0.95× |
+| study | all three | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.96–1.03× |
+
+- **Fast where it matters:** npmMix4 drops from 32 s to 2 s (timed during the study), with better stress (0.302 → 0.276 at 128). Erdos02 is the one quality win, with crossings down 17% and runs 40% faster.
+- **Costly elsewhere:**
+  - npmMix4 crossings rise 65%: with fewer struts among them, the hub's neighbours crowd together.
+  - fs_541_1: 19k → 102–110k crossings.
+  - megaStars: 12 → 244–328. Its coarse levels have high-degree hubs even though leaf discs empty its finest one.
+  - java: +12%.
+- **Mostly untouched:** 15 anvaka graphs change at threshold 128 and 7 at 256. On the study corpus only bcsstk31/33 and the Noack graphs change at 128, by under 1%, and nothing changes at 256. On dense meshes a low threshold (64) is slower, because many vertices count as hubs.
+- **More struts per neighbour do not help.** c = 16 on npmMix4 was no better than c = 4 and slower.
+
+Hub thinning is a speed option, off by default. Use `hub_degree = 256` when a graph has hubs of thousands of non-leaf neighbours and layout time matters more than crossings.
+
 ## Open questions
 
-- **Twins between hubs.** bench_npmMix4 still takes 30 s with leaf discs: 63% of its 15.2 M struts touch leaves, but the rest come from 555 degree-2 vertices hanging between two hubs. Those are "twins" (the same two neighbours). A fan between the two hubs, like a disc round one, would treat them the same way.
+- **Twins between hubs:** tried as twin fans (below). They are crossing-free on clean twin structure but neutral across the corpora, so they stay an option.
 - **Room in crowded cores.** The half-distance cap is safe but conservative. The disc extras could instead be calibrated against the drawn edge length, so the smoothing itself makes room.
 - **With long-range struts.** The general study found cap sampling plus long-range struts best on the anvaka corpus ([`docs/longrange/`](../longrange/README.md)). Leaf discs and long-range struts have not been run together on the corpus. On ten leafy graphs at seed 0, long-range struts added little.
 - **Made the default (Nov 28, 2026).** Leaf discs win clearly on both corpora and leave graphs with no leaves on any level alone, the bar that changed earlier defaults. Coarse levels can have leaves where the graph has none, so grids and a few meshes change slightly.
@@ -100,6 +160,10 @@ Largest gains, all struts → leaf discs, mean of 3 seeds:
 uv run python samples/download_anvaka.py
 uv run python analysis/leafdiscs.py run --corpus anvaka -j 12   # anvaka.csv, about 20 minutes
 uv run python analysis/leafdiscs.py run --corpus study -j 12    # study.csv
+uv run python analysis/leafdiscs.py run --corpus anvaka --twins -j 12   # twins_anvaka.csv
+uv run python analysis/leafdiscs.py run --corpus study --twins -j 12    # twins_study.csv
+uv run python analysis/leafdiscs.py run --corpus anvaka --hubs -j 12    # hubs_anvaka.csv
+uv run python analysis/leafdiscs.py run --corpus study --hubs -j 12     # hubs_study.csv
 uv run python analysis/leafdiscs.py analyse
 uv run python analysis/leafdiscs.py pictures                    # discs.png
 ```

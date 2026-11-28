@@ -8,6 +8,8 @@ pictures  drawings with and without leaf discs (docs/leafdiscs/discs.png).
 
     uv run python analysis/leafdiscs.py run --corpus study
     uv run python analysis/leafdiscs.py run --corpus anvaka
+    uv run python analysis/leafdiscs.py run --corpus anvaka --twins
+    uv run python analysis/leafdiscs.py run --corpus anvaka --hubs
     uv run python analysis/leafdiscs.py analyse
     uv run python analysis/leafdiscs.py pictures
 """
@@ -36,23 +38,34 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "discs_s1": {"leaf_discs": True, "leaf_spacing": 1.0},
     "discs_cap1": {"leaf_discs": True, "leaf_spacing": 0.25, **CAP},
 }
+# Twin fans (docs/leafdiscs/, "Twins between hubs"): the current defaults with and without them.
+TWINS: dict[str, dict[str, Any]] = {"discs": {}, "twins": {"twin_fans": True}}
+# Hub thinning (docs/leafdiscs/, "Thinning struts round hubs"): the current defaults and two thresholds.
+HUBS: dict[str, dict[str, Any]] = {"discs": {}, "hub128": {"hub_degree": 128}, "hub256": {"hub_degree": 256}}
 CORPORA = ("study", "anvaka")
 
 app = typer.Typer(add_completion=False, rich_markup_mode="rich", help=__doc__.split("\n\n")[0])
 
 
-@app.command(help="Every graph of a corpus with and without leaf discs, 2D.")
+@app.command(help="Every graph of a corpus with and without leaf discs (--twins: twin fans on and off), 2D.")
 def run(
     corpus: Annotated[str, typer.Option(help="study or anvaka")] = "study",
+    twins: Annotated[
+        bool, typer.Option("--twins", help="Twin fans on and off instead (twins_<corpus>.csv).")
+    ] = False,
+    hubs: Annotated[
+        bool, typer.Option("--hubs", help="Hub thinning thresholds instead (hubs_<corpus>.csv).")
+    ] = False,
     seeds: Annotated[int, typer.Option("--seeds", min=1)] = 3,
     jobs: Annotated[int, typer.Option("-j", "--jobs", min=1)] = CPUS,
 ) -> None:
     if corpus not in CORPORA:
         raise typer.BadParameter(f"corpus must be one of {', '.join(CORPORA)}")
     names = anvaka_graphs() if corpus == "anvaka" else sampling3d.graphs()
-    runs = [sampling3d.Run(g, k, o, s) for g in names for k, o in SETTINGS.items() for s in range(seeds)]
+    settings, prefix = (HUBS, "hubs_") if hubs else (TWINS, "twins_") if twins else (SETTINGS, "")
+    runs = [sampling3d.Run(g, k, o, s) for g in names for k, o in settings.items() for s in range(seeds)]
     sampling3d.OUT = OUT  # execute() writes to sampling3d.OUT
-    sampling3d.execute(runs, OUT / f"{corpus}.csv", jobs)
+    sampling3d.execute(runs, OUT / f"{prefix}{corpus}.csv", jobs)
 
 
 @app.command(help="The tables in docs/leafdiscs/README.md.")
@@ -66,6 +79,20 @@ def analyse() -> None:
         sampling3d.regret_table(m, list(SETTINGS), list(sampling3d.METRICS))
         for metric in ("crossings", "stress", "q_knn", "community", "seconds"):
             sampling3d.per_graph(m, list(SETTINGS), metric)
+    for prefix, title, settings in (("twins_", "twin fans", TWINS), ("hubs_", "hub thinning", HUBS)):
+        for corpus in CORPORA:
+            if not (OUT / f"{prefix}{corpus}.csv").exists():
+                continue
+            m = sampling3d._means(f"{prefix}{corpus}.csv")
+            typer.echo(f"\n## {title}, {corpus}: regret against the best setting per graph\n")
+            sampling3d.regret_table(m, list(settings), list(sampling3d.METRICS))
+            same = ("crossings", "stress")
+            changed = {
+                g: v for g, v in m.items() if any(v[k].get(x) != v["discs"].get(x) for k in v for x in same)
+            }
+            typer.echo(f"\n{len(changed)} of {len(m)} graphs change")
+            for metric in ("crossings", "stress", "q_knn", "seconds"):
+                sampling3d.per_graph(changed, list(settings), metric)
 
 
 def _panel(graph: str, options: dict[str, Any], size: int) -> Any:

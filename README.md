@@ -87,6 +87,9 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `long_range_pivots` | Pivots for estimating graph distances on levels above 2,000 vertices | 16 | 16 |
 | `leaf_discs` | Smooth each level without its leaves. Each hub becomes a disc that pushes other discs apart, and its leaves go on a ring round it afterwards. Much faster on hub-heavy graphs, with fewer crossings on trees; see [`docs/leafdiscs/`](docs/leafdiscs/README.md) | `true` | `false` |
 | `leaf_spacing` | Leaf discs: the spacing of a hub's neighbours on its ring, in edge lengths, which sets the disc size | 0.25 | 1.0 |
+| `twin_fans` | With leaf discs: degree-2 vertices between the same two hubs are smoothed as one and drawn as a column across the line between the hubs, with no crossings among them. Neutral overall; see [`docs/leafdiscs/`](docs/leafdiscs/README.md) | `false` | `false` |
+| `hub_degree` | With all struts: a vertex of higher degree gets a random cycle of `hub_struts` struts per neighbour instead of struts between all its neighbours. A speed option for hubs with thousands of non-leaf neighbours (npmMix4: 32 s → 2 s) that costs crossings; 0 turns it off. See [`docs/leafdiscs/`](docs/leafdiscs/README.md) | 0 | 0 |
+| `hub_struts` | Hub thinning: struts per hub neighbour | 4 | 4 |
 | `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 | 1, 1, 1 |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random | random |
 
