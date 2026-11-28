@@ -62,7 +62,7 @@ def test_config_to_toml_escapes_control_characters(tmp_path):
 
 def test_defaults_are_centroid_free():
     layout = load_config(None).layout
-    assert (layout.strut_factor, layout.centroid_factor, layout.interlevel_scale) == (4.0, 0.0, 1.5)
+    assert (layout.strut_factor, layout.centroid_factor, layout.interlevel_scale) == (32.0, 0.0, 1.5)
 
 
 def test_thesis_preset_is_the_thesis_model():

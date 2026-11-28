@@ -1,10 +1,11 @@
-"""Render the docs/gallery comparison images: default settings against the best found.
+"""Render the docs/gallery comparison images: thesis defaults, best found, current defaults.
 
     uv run python analysis/gallery.py              # all images
     uv run python analysis/gallery.py crack tree   # just these
 
-Each image shows one graph twice, side by side, with seed 0, and gives the
-exact crossing count and layout time under each drawing. finan512 needs the
+Each image shows one graph three times, side by side, with seed 0, and gives the
+exact crossing count and layout time under each drawing. The first two panels use
+the thesis preset; the third uses the current defaults. finan512 needs the
 real-world graphs (samples/download_real_world.py).
 """
 
@@ -24,44 +25,74 @@ GRAPHS = ROOT / "samples" / "graphs"
 OUT = ROOT / "docs" / "gallery"
 
 TUNED = {"strut_factor": 4.0, "centroid_factor": 1.0}
+CURRENT = ("current defaults", {"preset": "default"})
 CASES: dict[str, tuple[str, str, list[tuple[str, dict[str, Any]]]]] = {
     "crack": (
         "real_world/crack",
         "crack (10,240 vertices): thesis Table 4.2 reports 0 crossings",
         [
-            ("default settings", {}),
+            ("thesis defaults", {}),
             (
                 "ω 1.2, centroid 1, strut 4, 160 iterations",
                 {**TUNED, "interlevel_scale": 1.2, "iterations": 160},
             ),
+            CURRENT,
         ],
     ),
     "sierpinski": (
         "sierpinski_3282",
         "Sierpinski triangle (3,282 vertices)",
-        [("default settings", {}), ("ω 2.0, centroid 1, strut 4", {**TUNED, "interlevel_scale": 2.0})],
+        [
+            ("thesis defaults", {}),
+            ("ω 2.0, centroid 1, strut 4", {**TUNED, "interlevel_scale": 2.0}),
+            CURRENT,
+        ],
     ),
     "tree": (
         "tree_06_05",
         "6-ary tree (9,331 vertices)",
         [
-            ("Walshaw coarsening, default settings", {}),
+            ("thesis defaults (Walshaw coarsening)", {}),
             (
                 "pruned coarsening, ω 2.0, centroid 1, strut 4, 5 iterations",
                 {**TUNED, "coarsening": "pruned", "interlevel_scale": 2.0, "iterations": 5},
             ),
+            CURRENT,
         ],
     ),
     "finan512": (
         "real_world/finan512",
         "finan512 (74,752 vertices)",
         [
-            ("default settings", {}),
+            ("thesis defaults", {}),
             ("ω 1.8, centroid 1, strut 4 (tuned)", {**TUNED, "interlevel_scale": 1.8}),
+            CURRENT,
         ],
     ),
 }
 DENSE = {"finan512"}  # drawn with thin edges and no node markers
+
+# Cluster images: vertices only, coloured by community, as in thesis Fig. 6.1 (docs/clustering/).
+# name -> (graph name from analysis/clustering.py, title, [(label, method name there)])
+CLUSTER_PANELS = [
+    ("thesis defaults", "thesis"),
+    ("Fruchterman–Reingold", "fruchterman_reingold"),  # noqa: RUF001
+    ("current defaults", "current"),
+    ("current defaults + cap sampling, 3D", "current_cap_3d"),
+]
+CLUSTERS: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
+    "noack": (
+        "noack_0.4",
+        "Noack's clique graph G(8, 50, 1.0, 0.4), as in thesis Fig. 6.1: 400 vertices, coloured by cluster",
+        CLUSTER_PANELS,
+    ),
+    "lfr": (
+        "lfr_0.1",
+        "LFR benchmark, mixing 0.15: 1,000 vertices, 34 communities, coloured by community",
+        CLUSTER_PANELS,
+    ),
+}
+NAMES = [*CASES, *CLUSTERS]
 
 
 def render(graph: str, options: dict[str, Any], dense: bool) -> tuple[bytes, int, float]:
@@ -78,8 +109,10 @@ def render(graph: str, options: dict[str, Any], dense: bool) -> tuple[bytes, int
 
     g = load_graphml(GRAPHS / f"{graph}.graphml")
     t0 = time.perf_counter()
-    # "default settings" in the gallery are the thesis defaults.
-    drawing = layout_graph(g, layout_preset("thesis", seed=0, **options))
+    # "default settings" in the gallery are the thesis defaults; CURRENT names its preset.
+    options = dict(options)
+    preset = options.pop("preset", "thesis")
+    drawing = layout_graph(g, layout_preset(preset, seed=0, **options))
     seconds = time.perf_counter() - t0
     crossings = count_crossings(drawing.positions, drawing.edges)
     rc = RenderConfig(
@@ -96,23 +129,40 @@ def render(graph: str, options: dict[str, Any], dense: bool) -> tuple[bytes, int
     return png, crossings, seconds
 
 
+def render_clusters(graph: str, method: str) -> tuple[bytes, str]:
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from clustering import _dots
+
+    img, stat = _dots(graph, method, 640)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue(), f"community {stat}"
+
+
 app = typer.Typer(add_completion=False, rich_markup_mode="rich")
 
 
 @app.command(help="Render the gallery comparison images into docs/gallery/.")
 def main(
-    names: Annotated[list[str] | None, typer.Argument(help=f"Images to render: {', '.join(CASES)}.")] = None,
+    names: Annotated[list[str] | None, typer.Argument(help=f"Images to render: {', '.join(NAMES)}.")] = None,
     out: Annotated[Path, typer.Option("--out")] = OUT,
 ) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
-    chosen = names or list(CASES)
-    unknown = [n for n in chosen if n not in CASES]
+    chosen = names or NAMES
+    unknown = [n for n in chosen if n not in NAMES]
     if unknown:
-        raise typer.BadParameter(f"unknown image(s) {unknown}; choose from {list(CASES)}")
-    jobs = [(CASES[n][0], opts, n in DENSE) for n in chosen for _, opts in CASES[n][2]]
-    with ProcessPoolExecutor(4, mp_context=get_context("spawn")) as pool:
-        results = list(pool.map(render, *zip(*jobs, strict=True)))
+        raise typer.BadParameter(f"unknown image(s) {unknown}; choose from {NAMES}")
+    drawn = [n for n in chosen if n in CASES]
+    dotted = [n for n in chosen if n in CLUSTERS]
+    jobs = [(CASES[n][0], opts, n in DENSE) for n in drawn for _, opts in CASES[n][2]]
+    dot_jobs = [(CLUSTERS[n][0], method) for n in dotted for _, method in CLUSTERS[n][2]]
+    with ProcessPoolExecutor(6, mp_context=get_context("spawn")) as pool:
+        results = list(pool.map(render, *zip(*jobs, strict=True))) if jobs else []
+        dots = list(pool.map(render_clusters, *zip(*dot_jobs, strict=True))) if dot_jobs else []
+    captions = [(png, f"{crossings:,} crossings · {seconds:.1f} s") for png, crossings, seconds in results]
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 18)
         small = ImageFont.truetype("DejaVuSans.ttf", 15)
@@ -120,17 +170,17 @@ def main(
         font = small = ImageFont.load_default()
     out.mkdir(parents=True, exist_ok=True)
     panel, head = 640, 74
-    it = iter(results)
-    for name in chosen:
-        _, title, options = CASES[name]
-        sheet = Image.new("RGB", (2 * panel + 30, panel + head + 10), "white")
+    it = iter(captions + dots)
+    for name in drawn + dotted:
+        _, title, options = CASES[name] if name in CASES else CLUSTERS[name]
+        sheet = Image.new("RGB", (len(options) * (panel + 10) + 10, panel + head + 10), "white")
         draw = ImageDraw.Draw(sheet)
         draw.text((10, 8), title, fill="black", font=font)
         for col, (label, _) in enumerate(options):
-            png, crossings, seconds = next(it)
+            png, caption = next(it)
             x0 = 10 + col * (panel + 10)
             draw.text((x0, 34), label, fill="#333", font=small)
-            draw.text((x0, 54), f"{crossings:,} crossings · {seconds:.1f} s", fill="#777", font=small)
+            draw.text((x0, 54), caption, fill="#777", font=small)
             sheet.paste(Image.open(io.BytesIO(png)), (x0, head + 4))
         sheet.save(out / f"{name}.png")
         typer.echo(f"wrote {out / f'{name}.png'}")

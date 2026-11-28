@@ -16,7 +16,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 1.2 | Adaptive iteration count | Can a displacement threshold choose the iterations per level? | Stopping rule on the existing trace data, then live | M | Done |
 | 1.3 | Alternative coarsening | Do other coarsening schemes give better layouts or shallower hierarchies? | Implement one alternative behind a `coarsening` option; compare levels and crossings | L | In progress |
 | 1.4 | Parallel smoothing | Can the smoothing step use many cores? | Red-black or multicolour Gauss-Seidel; compare speed and results | M | Not started |
-| 1.5 | Clustering | Does the algorithm separate clusters in Noack's test graphs? | Reproduce thesis Fig. 6.1, and sweep LFR mixing μ, with and without cap sampling | S | In progress |
+| 1.5 | Clustering | Does the algorithm separate clusters in Noack's test graphs? | Reproduce thesis Fig. 6.1, and sweep LFR mixing μ, with and without cap sampling | S | Done |
 | 2.1 | Coarse-weighted iteration budgets | Should coarse levels get more iterations than the finest? | Schedules such as 80 coarse / 5 finest across all sample graphs | S | Not started |
 | 2.2 | Regime detection | Can diameter / √\|V\| pick the iteration and ω policy for a graph? | Validate the split on more graphs, then a two-policy rule | M | Done |
 | 2.3 | Solving each level more exactly | Is one Gauss-Seidel sweep per update the right inner solve? | Replace the sweep with a few sweeps or a sparse direct solve; compare | M | Parked |
@@ -42,9 +42,10 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 
 **What to do next (after the follow-up experiments).**
 
-1. **1.5, 2.9, 2.10:** clustering, adaptive sampling and 3D.
+1. **2.9, 2.10:** adaptive sampling and 3D. 3D is now the strongest lever for community graphs.
+2. **4.5:** sampled long-range repulsion, the remaining gap to Fruchterman–Reingold on nearly disjoint communities.
 
-Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (strut factor 4, centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
+Done: 2.4 and 2.5, and the Benson headline results under 2.8 ([`docs/followup/`](followup/README.md)). The centroid-free setting is now the default (centroid 0, ω 1.5, pruned coarsening); the thesis defaults are the `thesis` preset. 1.1 and 2.2 are done: an adaptive ω rule ("excess") matches a per-graph oracle and is now the default ([`docs/omega/`](omega/README.md)). 1.5 is done, and strut factor 32 replaced 4 as the default ([`docs/clustering/`](clustering/README.md)). Parked: 2.3 (converging each level made drawings worse) and 4.4 (no longer needed: centroid 0 works when ω ≥ 1.5). Closed: 1.2 (a stopping tolerance hurts) and the weighted-energy question (thesis weights win, 3.2).
 
 ## Pillar 1: future work from the thesis
 
@@ -79,6 +80,8 @@ The crossing counter and the tuner already use all cores; the smoothing does not
 The thesis replicates Noack's G(k, n, p\_int, p\_ext) example: 8 clusters of 50 vertices, with the inter-cluster edge probability varied from 10% to 60% (Fig. 6.1). Reproducing it needs a cluster-separation measure, which would also be a new metric under 2.6.
 
 The measure now exists (community separation: kNN purity), with LFR benchmark graphs in `samples/`. Cap strut sampling nearly doubled separation on LFR graphs at μ ≈ 0.1, and 3D doubled it again. Next: Noack's graphs, and an LFR sweep over μ to find where separation fails.
+
+**Result (Nov 27, 2026):** the reproduction of Fig. 6.1 matches the thesis, and the layout separates Noack's clusters far better than Fruchterman–Reingold: 0.79 against 0.44 at p = 0.4. Sparse LFR communities are harder, because the struts repel only two hops apart. Strut factor 32 with cap sampling doubles separation in 2D, and with 3D it beats Fruchterman–Reingold from mixing 0.10 upward, by up to 3.5×. Strut factor 32 also helps other graphs slightly (balanced regret 1.01 against 1.10 at 4), so it is now the default. See [`docs/clustering/`](clustering/README.md).
 
 ## Pillar 2: leads from today's experiments
 

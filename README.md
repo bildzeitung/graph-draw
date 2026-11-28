@@ -59,14 +59,14 @@ svg = render_svg(drawing, cfg.render)
 
 Run `uv run graph-draw --print-default-config` to get the full file. The `[layout]` section maps to the thesis parameters.
 
-**Defaults changed in Nov 2026.** They are now centroid-free: strut factor 4, centroid 0, ω 1.5 and pruned coarsening. This setting won or tied on nearly every test graph ([`docs/followup/`](docs/followup/README.md)). ω is also raised on levels where pruning collapsed leaves (`interlevel_mode = "excess"`, [`docs/omega/`](docs/omega/README.md)). That changes nothing on graphs without leaves, and draws trees far better. The thesis defaults are kept as a preset, so earlier results reproduce exactly. Set `preset = "thesis"` at the top of `[layout]`, or pass `--preset thesis`. The sample configs and analysis scripts use it. Settings in the file apply on top of the preset.
+**Defaults changed in Nov 2026.** They are now centroid-free: strut factor 32, centroid 0, ω 1.5 and pruned coarsening. This setting won or tied on nearly every test graph ([`docs/followup/`](docs/followup/README.md)). ω is also raised on levels where pruning collapsed leaves (`interlevel_mode = "excess"`, [`docs/omega/`](docs/omega/README.md)). That changes nothing on graphs without leaves, and draws trees far better. The strut factor went from 4 to 32 after the clustering study ([`docs/clustering/`](docs/clustering/README.md)): it separates communities far better and is slightly better or equal on almost every other graph. The thesis defaults are kept as a preset, so earlier results reproduce exactly. Set `preset = "thesis"` at the top of `[layout]`, or pass `--preset thesis`. The sample configs and analysis scripts use it. Settings in the file apply on top of the preset.
 
 | Key | Thesis | Default | `thesis` preset |
 |---|---|---|---|
 | `preset` | Starting point for every other key: `"default"` or `"thesis"` | `"default"` | |
 | `iterations` | Smoothing (Gauss-Seidel) iterations per level, §3.6 | 20 | 20 |
 | `edge_strut_length` | L_β, the strut length along edges, §3.1/§3.3 | 1.0 | 1.0 |
-| `strut_factor` | Neighbour-of-neighbour strut length × L_β ("size of strut", §5.1) | 4.0 | 2.0 |
+| `strut_factor` | Neighbour-of-neighbour strut length × L_β ("size of strut", §5.1) | 32.0 | 2.0 |
 | `centroid_factor` | Centroid repulsion distance L_c × L_β, §3.2. 0 turns it off; needs ω ≥ 1.5 | 0 | 2.0 |
 | `interlevel_scale` | ω. The strut length on level k is ω^k·L_β, §3.9. Trees do better at 2–2.5 | 1.5 | 1.0 |
 | `interlevel_mode` | How ω is set per level: `"fixed"` (ω everywhere), `"vertices"` (vertex ratio between levels, §6.1), `"diameter"` (diameter ratio, Hu), or `"excess"` (ω, raised on levels where pruning collapsed leaves). `excess` is best on trees and identical to `fixed` on graphs without leaves; see [`docs/omega/`](docs/omega/README.md) | `"excess"` | `"fixed"` |
@@ -191,7 +191,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 The most useful finding: with ω around 1.5, centroid repulsion can be switched off, and that gives the best mesh layouts seen so far.
 
-[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs. [`docs/omega/`](docs/omega/README.md) finds a rule for choosing ω per graph: keep ω 1.5, but raise it on coarsening levels where pruning collapsed leaves (`interlevel_mode = "excess"`). It is identical on graphs without leaves, cuts crossings 2–40× on trees, and is now the default.
+[`docs/followup/`](docs/followup/README.md) tests that finding across 28 graphs. Centroid repulsion can go whenever ω ≥ 1.5 and the strut factor is at least 4. ω is the only parameter that matters, with ω 1.5 giving the lowest stress and ω 1.9–2.8 the fewest crossings on large graphs. [`docs/omega/`](docs/omega/README.md) finds a rule for choosing ω per graph: keep ω 1.5, but raise it on coarsening levels where pruning collapsed leaves (`interlevel_mode = "excess"`). It is identical on graphs without leaves, cuts crossings 2–40× on trees, and is now the default. [`docs/clustering/`](docs/clustering/README.md) reproduces thesis Fig. 6.1: the layout separates clusters far better than Fruchterman–Reingold, and with strut factor 32, cap sampling and 3D it also separates sparse LFR communities. Strut factor 32 is now the default.
 
 ## Research program
 

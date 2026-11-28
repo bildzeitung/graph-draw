@@ -18,9 +18,10 @@ SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 class LayoutConfig:
     """Parameters of the elastic multi-scale algorithm (Klein 2009, ch. 3 and 5).
 
-    The defaults are the centroid-free setting from docs/followup/ (strut factor 4,
-    centroid 0, omega 1.5, pruned coarsening), with omega raised on pruned levels
-    (interlevel_mode "excess", docs/omega/). ``layout_preset("thesis")`` gives the thesis defaults.
+    The defaults are the centroid-free setting from docs/followup/ (centroid 0,
+    omega 1.5, pruned coarsening), with omega raised on pruned levels (interlevel_mode
+    "excess", docs/omega/) and strut factor 32 (docs/clustering/).
+    ``layout_preset("thesis")`` gives the thesis defaults.
     """
 
     # Number of smoothing (Gauss-Seidel) iterations applied to every level (§3.6).
@@ -28,7 +29,7 @@ class LayoutConfig:
     # Length L_beta of the struts bracing each edge on the finest graph (§3.1, §3.3).
     edge_strut_length: float = 1.0
     # Length of neighbour-of-neighbour struts, as a multiple of the edge strut length (§3.1, §5.1).
-    strut_factor: float = 4.0
+    strut_factor: float = 32.0
     # Centroid repulsion distance L_c, as a multiple of the edge strut length (§3.2, §5.1).
     # 0 turns repulsion off; c_i then sits on the vertex and still counts in deg_H, acting as damping.
     # The default is 0: with omega >= 1.5 the repulsion isn't needed (docs/followup/).
@@ -266,7 +267,7 @@ DEFAULT_CONFIG_TOML = """\
 # preset = "thesis"        # start from the thesis defaults (strut 2, centroid 2, omega 1, walshaw)
 iterations = 20            # smoothing iterations per level
 edge_strut_length = 1.0    # L_beta: strut length along each edge (finest level)
-strut_factor = 4.0         # neighbour-of-neighbour strut length, x edge strut length
+strut_factor = 32.0        # neighbour-of-neighbour strut length, x edge strut length
 centroid_factor = 0.0      # centroid repulsion distance L_c, x edge strut length (0: off)
 interlevel_scale = 1.5     # omega: strut length on level k is omega^k * L_beta
 interlevel_mode = "excess" # raise omega on levels where pruning collapsed leaves; or "fixed" (thesis),
