@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import spsolve_triangular
@@ -44,6 +46,7 @@ def smooth(
     nn_strut: float,
     centroid_len: float,
     rng: np.random.Generator,
+    on_iteration: Callable[[int, np.ndarray], None] | None = None,
 ) -> np.ndarray:
     """Run ``iterations`` smoothing iterations on a layout and return the new positions.
 
@@ -55,6 +58,9 @@ def smooth(
         v_i = ( sum_{v_j in N^1(v_i)} v_j + sum_j u_ij + c_i ) / deg_H(v_i)
 
     The sweep is computed exactly, as a sparse lower-triangular solve.
+
+    ``on_iteration(i, pos)`` is called after each iteration (i = 1..iterations)
+    with the current positions, for convergence studies. It must not modify pos.
     """
     n = len(pos)
     if n <= 1 or iterations == 0:
@@ -74,7 +80,7 @@ def smooth(
     upper = sp.triu(a, k=1).tocsr()
 
     pos = pos.copy()
-    for _ in range(iterations):
+    for it in range(iterations):
         b = np.zeros_like(pos)
         for pairs, length in ((edges, edge_strut), (nn_pairs, nn_strut)):
             if len(pairs) == 0:
@@ -84,5 +90,7 @@ def smooth(
             np.add.at(b, pairs[:, 1], u_ji)
         b += centroid_vertices(pos, centroid_len, rng, scale=edge_strut)
         pos = spsolve_triangular(lower, b + upper @ pos, lower=True)
+        if on_iteration is not None:
+            on_iteration(it + 1, pos)
     # Translate to the origin; the absolute position carries no meaning.
     return pos - pos.mean(axis=0)

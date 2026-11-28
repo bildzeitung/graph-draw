@@ -17,6 +17,20 @@ undirected edge listed once with no self-loops. :func:`graph_draw.graph.check_su
 guarantees this for input graphs; coarsening preserves it for coarse graphs.
 """
 
-from .multiscale import LayoutError, ProgressFn, WorkFn, layout_connected
+from .multiscale import (
+    IterationObserver,
+    IterationSchedule,
+    LayoutError,
+    ProgressFn,
+    WorkFn,
+    layout_connected,
+)
 
-__all__ = ["LayoutError", "ProgressFn", "WorkFn", "layout_connected"]
+__all__ = [
+    "IterationObserver",
+    "IterationSchedule",
+    "LayoutError",
+    "ProgressFn",
+    "WorkFn",
+    "layout_connected",
+]

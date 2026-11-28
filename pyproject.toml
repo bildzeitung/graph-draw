@@ -86,4 +86,4 @@ python-version = "3.11"
 extra-paths = ["samples"]
 
 [tool.ty.src]
-include = ["src", "tests", "samples"]
+include = ["src", "tests", "samples", "analysis"]

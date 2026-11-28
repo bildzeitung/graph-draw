@@ -8,7 +8,7 @@ from collections.abc import Callable
 import numpy as np
 
 from ..config import LayoutConfig
-from .coarsening import build_hierarchy
+from .coarsening import Level, build_hierarchy
 from .interpolation import interpolate
 from .smoothing import smooth
 
@@ -24,6 +24,11 @@ ProgressFn = Callable[[str], None]
 """Receives human-readable progress messages."""
 WorkFn = Callable[[int, int], None]
 """Receives (work done, total work), measured in vertices smoothed across all levels."""
+IterationSchedule = Callable[[int, int, Level], int]
+"""Chooses the iteration count for a level: (level index k, coarsest index, level) -> iterations.
+k = 0 is the finest level. The default uses cfg.iterations everywhere (§3.6)."""
+IterationObserver = Callable[[int, Level, int, np.ndarray], None]
+"""Called after every smoothing iteration with (level index k, level, iteration i, positions)."""
 
 
 def strut_lengths(cfg: LayoutConfig, level: int) -> tuple[float, float, float]:
@@ -64,6 +69,9 @@ def layout_connected(
     rng: np.random.Generator,
     progress: ProgressFn | None = None,
     on_work: WorkFn | None = None,
+    *,
+    schedule: IterationSchedule | None = None,
+    observer: IterationObserver | None = None,
 ) -> np.ndarray:
     """Lay out a simple connected graph and return its ``(n, 2)`` vertex positions.
 
@@ -73,6 +81,9 @@ def layout_connected(
     ``on_work`` is called once the hierarchy is built and after each level is
     smoothed, with the number of vertices smoothed so far and in total. Work is
     counted in vertices because smoothing time grows with level size.
+
+    ``schedule`` and ``observer`` support studies of the iteration count: the
+    first overrides cfg.iterations per level, the second sees every iteration.
     """
     if n <= 1:
         return np.zeros((n, 2))
@@ -87,20 +98,19 @@ def layout_connected(
         on_work(done, total)
 
     top = len(levels) - 1
-    edge_len, nn_len, c_len = strut_lengths(cfg, top)
-    coarsest = levels[top]
-    spread = edge_len * max(1.0, float(np.sqrt(coarsest.n)))
-    pos = rng.uniform(-spread, spread, size=(coarsest.n, 2))
-    pos = smooth(pos, coarsest.edges, cfg.iterations, edge_len, nn_len, c_len, rng)
-    done += coarsest.n
-    if on_work:
-        on_work(done, total)
-
-    for k in range(top - 1, -1, -1):
+    pos = np.zeros((0, 2))
+    for k in range(top, -1, -1):
+        level = levels[k]
         edge_len, nn_len, c_len = strut_lengths(cfg, k)
-        pos = interpolate(levels[k], pos, edge_len, rng)
-        pos = smooth(pos, levels[k].edges, cfg.iterations, edge_len, nn_len, c_len, rng)
-        done += levels[k].n
+        if k == top:  # random initial placement of the coarsest graph
+            spread = edge_len * max(1.0, float(np.sqrt(level.n)))
+            pos = rng.uniform(-spread, spread, size=(level.n, 2))
+        else:
+            pos = interpolate(level, pos, edge_len, rng)
+        iterations = schedule(k, top, level) if schedule else cfg.iterations
+        watch = (lambda i, p, k=k, level=level: observer(k, level, i, p)) if observer else None
+        pos = smooth(pos, level.edges, iterations, edge_len, nn_len, c_len, rng, on_iteration=watch)
+        done += level.n
         if on_work:
             on_work(done, total)
     return pos
