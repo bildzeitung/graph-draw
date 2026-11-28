@@ -1,0 +1,183 @@
+# graph-draw research program
+
+Nov 27, 2026 · @Daniel Klein
+
+*Snapshot of the shared research-program doc, exported Nov 27, 2026. Workstream statuses are tracked in the live doc.*
+
+The program has five pillars: future work proposed in the thesis, improvements suggested by today's experiments, your own ideas, what the field has learned since 2009, and getting the algorithm into the diagram tools people use. Pillar 3 is left open for your thoughts.
+
+## Overview
+
+Twenty-five workstreams: five from the thesis, eight from today's experiments, six from the state of the art and six on integration with diagram tools. Effort is a rough guess: S is a day or less, M a few days, L a week or more.
+
+| ID | Workstream | Question it answers | First experiment | Effort | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1.1 | Adaptive interlevel scale | Does setting ω per level from the vertex ratio between levels beat one fixed ω? | Compare against the tuned fixed ω on the six real-world graphs | S | Not started |
+| 1.2 | Adaptive iteration count | Can a displacement threshold choose the iterations per level? | Stopping rule on the existing trace data, then live | M | Not started |
+| 1.3 | Alternative coarsening | Do other coarsening schemes give better layouts or shallower hierarchies? | Implement one alternative behind a `coarsening` option; compare levels and crossings | L | Not started |
+| 1.4 | Parallel smoothing | Can the smoothing step use many cores? | Red-black or multicolour Gauss-Seidel; compare speed and results | M | Not started |
+| 1.5 | Clustering | Does the algorithm separate clusters in Noack's test graphs? | Reproduce thesis Fig. 6.1 and score cluster separation | M | Not started |
+| 2.1 | Coarse-weighted iteration budgets | Should coarse levels get more iterations than the finest? | Schedules such as 80 coarse / 5 finest across all sample graphs | S | Not started |
+| 2.2 | Regime detection | Can diameter / √\|V\| pick the iteration and ω policy for a graph? | Validate the split on more graphs, then a two-policy rule | M | Not started |
+| 2.3 | Solving each level more exactly | Is one Gauss-Seidel sweep per update the right inner solve? | Replace the sweep with a few sweeps or a sparse direct solve; compare | M | Not started |
+| 2.4 | Centroid repulsion near the centroid | Would a repulsion that fades near the centroid remove the fisheye hole and the Appendix A bend? | Distance-scaled L\_c variant on grids and Appendix A graphs | S | Not started |
+| 2.5 | Wider and smarter parameter search | Where are the true optima for fe\_ocean and bcsstk31? | Extended ranges, then adaptive search instead of grids | M | Not started |
+| 2.6 | Quality beyond crossings | Do fewer crossings mean better drawings? | Add H&J edge-length uniformity and neighbourhood preservation; re-rank tuned settings | M | Not started |
+| 2.7 | Cost on hub-heavy graphs | Can neighbour-of-neighbour struts stay affordable around hubs? | Measure strut counts and time on stars, trees, add32 | S | Not started |
+| 2.8 | Statistical power | Which conclusions survive more seeds? | Re-run key comparisons with 10+ seeds and confidence intervals | S | Not started |
+| 4.1 | Baseline comparison | How does graph-draw compare with current methods on the same graphs? | Run Graphviz sfdp, an SGD stress layout and ForceAtlas2 on the sample and real-world graphs | M | Not started |
+| 4.2 | Standard benchmarks and metrics | Are results here comparable with the literature? | Add stress and neighbourhood preservation; adopt benchmark sets from Di Bartolomeo et al. | M | Not started |
+| 4.3 | Stress-based refinement | Does an SGD stress pass at the finest level improve drawings? | Finest-level SGD refinement against current smoothing, scored on crossings and stress | M | Not started |
+| 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Not started |
+| 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Not started |
+| 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
+| 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
+| 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Not started |
+| 5.3 | Mermaid and Cytoscape.js | Does it beat fcose and cose-bilkent on architecture diagrams and mindmaps? | A Cytoscape.js extension and a Mermaid layout loader over the WASM core; compare on example diagrams | M | Not started |
+| 5.4 | Typst plugin | Can a Typst package lay out graphs natively? | WASM plugin returning coordinates, drawn with CeTZ or Fletcher | M | Not started |
+| 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
+| 5.6 | Graphviz engine | Can it sit beside neato and sfdp? | A `gvplugin` layout library over the C core, selected with `-K` | M | Not started |
+
+## Pillar 1: future work from the thesis
+
+Chapter 6 proposes five directions; today's experiments already sharpen the first two.
+
+### 1.1 Adaptive interlevel scale (§6.1, §3.9)
+
+The thesis suggests a per-level factor from the vertex ratio between adjacent levels, and mentions Hu's ratio of graph diameters as an alternative. Today's tuning makes this the most promising item: ω did most of the work on every real-world graph, with the best values between 1.4 and 2.8.
+
+- A matching-based coarsening halves the graph at best, so the vertex ratio lies in (1, 2\]. That is close to the range that worked.
+- Stars and trees coarsen by about one pair per level, so their ratio stays near 1. That would avoid the ω^k blow-up on deep hierarchies that now needs a guard.
+- The intended ratio is ωn = |Vn| / |Vn+1| (fine over coarse, so at least 1). §6.1 prints it inverted as |Vn+1| / |Vn|, which is a typo.
+
+### 1.2 Adaptive iteration count (§6.1)
+
+The thesis suggests stopping when the normalised sum of vertex displacements falls below a threshold. Today's trace says this measures convergence, not quality: it would help mesh-like graphs, where converging improves the drawing, and hurt trees and small-world graphs, where it makes it worse. The experiment should test a displacement rule on its own and combined with the regime test in 2.2.
+
+### 1.3 Alternative coarsening (§6.2)
+
+Candidates named in the thesis: Hadany and Harel's cost function, Harel and Koren's k-centre approximation, the maximal independent sets of Gajer et al. (GRIP), Hachul and Jünger's linear-time solar-system partitioning (FM³), Hu's heuristic choice between two schemes, and property-driven schemes in the style of TopoLayout. The 6-ary tree with 1,555 vertices needs 60 levels under the current matching, so trees and hubs are the obvious first test cases.
+
+### 1.4 Parallel smoothing (§6.3)
+
+The crossing counter and the tuner already use all cores; the smoothing does not. Each Gauss-Seidel sweep is a sequential triangular solve. Red-black or multicolour orderings would let vertices of one colour update together. The question is whether the different update order changes layouts as well as speed.
+
+### 1.5 Clustering (§6.4)
+
+The thesis replicates Noack's G(k, n, p\_int, p\_ext) example: 8 clusters of 50 vertices, with the inter-cluster edge probability varied from 10% to 60% (Fig. 6.1). Reproducing it needs a cluster-separation measure, which would also be a new metric under 2.6.
+
+## Pillar 2: leads from today's experiments
+
+Each lead comes from a measured result in the tuning study, the iteration study or the algorithm review.
+
+### 2.1 Coarse-weighted iteration budgets
+
+All the coarse levels together are about as large as the finest, so a coarse iteration costs about the same as a finest one. They are not equally useful. On crack at the default settings, 80 coarse + 5 finest iterations gave 576 crossings, against 27,350 for 20 + 320. The `schedule` hook makes this a parameter sweep, not a code change.
+
+### 2.2 Regime detection
+
+Diameter / √|V| separated the ten study graphs into two groups:
+
+- **Mesh-like** (0.9–2.2, max degree ≤ 9): more iterations help, and they can stand in for a larger ω. crack reached 0 crossings at ω 1.2 with 160 iterations.
+- **Tree-like and small-world** (≤ 0.4, or hubs): 1–5 iterations with a large ω were best. add32 rose from 11k to 105k crossings as iterations grew.
+
+The diameter takes a few BFS sweeps to estimate. The open question is whether two policies are enough, given that the spider (ratio 6.6) fits neither group.
+
+### 2.3 Solving each level more exactly
+
+A 30×30 grid needs about 2,000 Gauss-Seidel sweeps to reach the model's equilibrium; the algorithm uses 20 per level. So drawings are partly smoothed multi-level results, not equilibria of the §3.5 energy. Two ways to test this: several sweeps per strut update, or an exact sparse solve of each level's linear system. Either shows whether the equilibrium itself is a better drawing, separately from the iteration-count question.
+
+### 2.4 Centroid repulsion near the centroid
+
+Equation 3.3 pushes every vertex outward by a constant L\_c, however close it is to the centroid. That force jumps at the centroid, which explains two observations:
+
+- the empty fisheye hole in grids and Sierpinski graphs at the default settings;
+- the Appendix A three-vertex path bending to 130° unless L\_c = 0.
+
+The experiment: a variant whose push scales with distance near the centroid, compared on grids and the Appendix A graphs. This changes the model, so it is a research question, not a fix.
+
+### 2.5 Wider and smarter parameter search
+
+Three tuned optima sit at the edge of their grids: add32 (ω 2.0, strut 32), fe\_ocean (strut 32, ω 2.0) and bcsstk31 (strut 32). add32's extended sweep found a plateau further out at ω 2.6–3.0. A large-graph sweep takes about 25 minutes, so an adaptive search over continuous ranges, with iterations as a fourth dimension, would cover more ground than grids.
+
+### 2.6 Quality beyond crossings
+
+Crossings are the only quality measure so far. The thesis itself notes that the Sierpinski drawing with the fewest crossings lost detail (§5). The metric registry is ready for Hachul and Jünger's edge-length uniformity, neighbourhood preservation and a cluster-separation score (1.5). The test is whether the tuned settings keep their ranking under these.
+
+### 2.7 Cost on hub-heavy graphs
+
+Neighbour-of-neighbour struts grow with the sum of squared degrees. A 300-leaf star at ω 1.5 took over 100 seconds, matching the thesis's O(|V|⁴) worst case (§4.5). Options to compare: capping struts per hub, sampling them, or coarsening that collapses hubs early (1.3).
+
+### 2.8 Statistical power
+
+Most comparisons used 3–5 seeds, so differences under about 10–20% are noise. The headline results (ω over strut factor; scenario 2 over scenario 1; the two iteration regimes) are far larger. The close calls should be re-run with 10 or more seeds before anything is built on them, for example strut factors along the ω plateau.
+
+## Pillar 3: your ideas
+
+### 3.1 Pruned Walshaw coarsening
+
+The algorithm performs particularly poorly on graphs with many leaf nodes.
+
+Perhaps a cheap way to address this is to collapse leaf nodes as in a consolidation pass before the coarsening.
+
+## Pillar 4: the state of the art since 2009
+
+Three things changed. Stress minimisation became the quality reference and got fast (SGD, sparse stress). Methods that preserve graph neighbourhoods, and learned layouts, appeared. And evaluation is becoming standardised. The aim is to measure this algorithm against current methods on shared benchmarks, and to borrow ideas where they address weaknesses found today.
+
+| Method | Published | Core idea | Connection to this program |
+| --- | --- | --- | --- |
+| [SNAP-tFDP](https://arxiv.org/pdf/2608.01907) (Chen et al.) | arXiv preprint, Aug 2026 | Edge-centric negative sampling: O(\|E\|) time, no spatial trees or multilevel scheme. Reports 4M nodes in under 10 s (secondary source, unverified) | Scale reference point; an argument that multilevel may not be needed |
+| [t-FDP](https://arxiv.org/abs/2303.03964) (Zhong et al.) | IEEE TVCG, 2023 | A bounded short-range force from Student's t-distribution; better neighbourhood preservation at low stress; FFT and GPU versions | A bounded force is one answer to the constant centroid push (2.4) |
+| [SmartGD](https://arxiv.org/abs/2206.06434) and [DeepGD](https://arxiv.org/abs/2106.15347) (Wang et al.) | 2021–2023 | Learned layouts: a graph neural network (DeepGD) and a GAN (SmartGD) trained to optimise aesthetics, including crossings and crossing angle | Exploratory: a learned initial layout or interpolation step |
+| [(SGD)²](https://arxiv.org/abs/2112.01571) (Ahmed et al.) | IEEE TVCG, 2022 | Several readability criteria at once via SGD and automatic differentiation: stress, neighbourhood preservation, angular resolution, and others | A finest-level refinement pass; a source of differentiable quality criteria (2.6) |
+| [DRGraph](https://arxiv.org/abs/2008.07799) (Zhu et al.) | IEEE TVCG, 2021 | Sparse distance matrix, negative sampling and a multilevel scheme; linear time and memory, millions of nodes | Closest multilevel relative; a direct comparison baseline |
+| [Stress by SGD](https://arxiv.org/abs/1710.04626) (Zheng, Pawar, Goodman) | IEEE TVCG, 2019 | Minimises stress one vertex pair at a time; robust to poor initialisation. [Börsig et al.](https://arxiv.org/abs/2008.10376) (GD 2020) found layouts no better than majorization, but the method simpler and more robust | Candidate inner solver or refinement (2.3); stress as an evaluation metric |
+| [tsNET](https://webspace.science.uu.nl/~telea001/uploads/PAPERS/EuroVis17/paper.pdf) (Kruiger et al.) | EuroVis, 2017 | t-SNE applied to shortest-path distances; best neighbourhood preservation among the eight methods it was compared with | Defines the neighbourhood-preservation metric used in later work |
+| [Sparse stress](https://arxiv.org/abs/1608.08909) (Ortmann, Klimenta, Brandes) | GD 2016; JGAA, 2017 | Stress restricted to neighbourhoods plus pivot-based long-range terms, in the spirit of Barnes–Hut; O(nk) memory for k pivots | Makes stress affordable as a metric on the large graphs |
+| [ForceAtlas2](https://pmc.ncbi.nlm.nih.gov/articles/PMC4051631) (Jacomy et al.) | PLoS ONE, 2014 | Gephi's default: continuous force simulation with Barnes–Hut, degree-dependent repulsion and LinLog forces; deliberately no coarsening | Widely used practical baseline; degree-dependent repulsion for hubs (2.7) |
+| [Maxent-stress](https://arxiv.org/abs/1308.5218) (Gansner, Hu, North) | IEEE TVCG, 2013 | Edge-length stress plus an entropy term. A [parallel multilevel optimiser](https://arxiv.org/abs/1506.04383) (Meyerhenke et al., 2015) is about 30× faster | A multilevel, parallel cousin (1.4) |
+
+**Evaluation practice.** [Di Bartolomeo et al.](https://vis.khoury.northeastern.edu/pubs/DiBartolomeo2024EvaluatingGraphLayout) (Computer Graphics Forum, 2024) reviewed 206 layout-algorithm papers and found a "Wild West" of benchmark datasets, metrics and reporting. They published a browsable collection of the benchmark sets those papers used. Adopting those sets and common metrics (stress, neighbourhood preservation, crossings, crossing angle) would make results here comparable with the literature.
+
+The method descriptions come from abstracts and secondary summaries; the papers should be read before relying on their numbers.
+
+## Pillar 5: plugging the algorithm into diagram tools
+
+Every major tool has a documented way to add a layout algorithm, but they need four different runtimes: JavaScript, WebAssembly, Lua and native C. A single core implementation that compiles to WebAssembly and to a C library would reach all of them, with the Python package kept as the reference and test oracle.
+
+| Tool | How a layout plugs in | Runtime needed | Fit for this algorithm |
+| --- | --- | --- | --- |
+| [Mermaid](https://mermaid.js.org/community/layout-makers-guide.html) | `registerLayoutLoaders()` takes named async loaders; ELK ships this way, including `elk.force` and `elk.stress` | JavaScript, or WebAssembly behind a JS wrapper | Flowcharts are directed and hierarchical, where layered layouts fit better. Architecture diagrams ([cytoscape + fcose](https://mermaid.js.org/syntax/architecture)) and mindmaps (cose-bilkent) already use force-directed layouts and are the natural targets |
+| [Cytoscape.js](https://github.com/cytoscape/cytoscape.js-cose-bilkent) | Layout extensions registered with `cytoscape.use(...)`, called by name | JavaScript / WebAssembly | Good: general networks, and the engine behind Mermaid's force-directed diagrams |
+| [Typst](https://typst.app/universe/package/diagraph) | WebAssembly plugins; diagraph wraps Graphviz this way. A plugin can [return coordinates](https://forum.typst.app/t/are-there-disadvantages-to-outsources-diagram-creation-to-wasm-plugins-that-return-svg-vs-using-the-typst-drawing-primitives-line/3245) and leave drawing to CeTZ or Fletcher | WebAssembly (Typst's plugin protocol) | Good: no general force-directed option is apparent beyond Graphviz bindings |
+| [LaTeX / TikZ](https://tikz.dev/gd-algorithm-layer) | The graph drawing library takes new algorithms declared in Lua; the manual suggests Lua up to a few hundred nodes and [C/C++](https://tikz.dev/gd-algorithms-in-c) beyond | Lua (LuaTeX), or C through Lua | Good: TikZ already has spring and spring-electrical layouts, so a multilevel elastic layout is a like-for-like addition |
+| [Graphviz](https://graphviz.org/docs/layouts/writing-layout-plugins/) | Layout plugins are separately built `gvplugin_` libraries, selected with `-K<name>` | C | Good: sits beside `neato` and `sfdp`, and reaches every Graphviz binding, including Typst's diagraph |
+| [D2](https://d2lang.com/tour/layouts/) | Built-in engines (dagre, ELK, TALA) chosen with `--layout` | Go; a plug-in route is not yet checked | Architecture diagrams fit; needs investigation |
+
+**What diagram tools need that the algorithm lacks.** Today it places points for simple, connected, undirected graphs. Diagrams add:
+
+- **Node sizes:** labelled boxes of different sizes, so an overlap-removal pass is needed after layout.
+- **Groups:** compound nodes (Mermaid architecture groups, subgraphs, clusters) that must stay together.
+- **Determinism:** a fixed seed must give identical output. Mermaid's architecture docs note that fcose still calls `Math.random()` despite its seed.
+- **Small graphs:** most diagrams have tens of nodes, where the multilevel scheme helps least and the Appendix A small-graph behaviour matters most.
+- **Directed and disconnected inputs:** both are rejected today, and both are common in diagrams.
+
+These hold for every target, so they belong in the core before any integration.
+
+## How we evaluate
+
+Every workstream reuses the same test bed, so its results compare directly with today's.
+
+- **Graphs:** the synthetic sample graphs (Appendix A, Chapters 4 and 5) and the six real-world graphs from §4.4.
+- **Baselines:** the tuned configs in `samples/configs/tuned/` and the iteration-study data in `docs/iterations/`.
+- **Scoring:** exact edge crossings through the metric registry; new metrics from 2.6 join it as they land.
+- **Experiments:** `graph-draw-tune` for parameter sweeps; the `schedule` and `observer` hooks with `analysis/iterations.py` for per-level and per-iteration studies.
+- **Changes to the algorithm** go behind a config option, defaulting to the thesis behaviour, so baselines stay reproducible.
+- **Write-ups:** each finished workstream gets a short write-up under `docs/`, like the tuning and iteration studies.
+
+## Sources
+
+- D. M. Klein, *Elastic-Based Multi-Scale Graph Drawing*, MSc thesis, Lakehead University, 2009: §3.3, §3.5, §3.9, §4.4, §4.5, §5, Chapter 6 and Appendix A. In the repository at `docs/thesis-main.pdf`.
+- [graph-draw repository](https://github.com/bildzeitung/graph-draw) (private): `docs/tuning/README.md` (parameter tuning on the real-world graphs) and `docs/iterations/README.md` (iteration-count study).
+- Pillar 4: each paper is linked from its row in the pillar 4 table, plus [Di Bartolomeo et al., 2024](https://vis.khoury.northeastern.edu/pubs/DiBartolomeo2024EvaluatingGraphLayout) on evaluation practice.
+- Pillar 5: each tool's plug-in documentation is linked from its row in the pillar 5 table.

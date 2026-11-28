@@ -162,6 +162,10 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 - **§3.7:** the worst-case coarsening ratio should be |V_{k−1}|/(|V_{k−1}| − 1), not |V_{k−1}|/(|V_{k−1}| + 1).
 - **§6.1:** the proposed per-level interlevel factor is ω_n = |V_n| / |V_{n+1}| (fine over coarse, so at least 1); the thesis prints it inverted. The author confirmed this.
 
+## Research program
+
+[`docs/research-program.md`](docs/research-program.md) sets out the next steps in five pillars: future work from the thesis, leads from the tuning and iteration studies, the author's own ideas, the state of the art since 2009, and integration with diagram tools (Mermaid, Typst, LaTeX/TikZ, Graphviz).
+
 ## Samples
 
 [`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/download_real_world.py` fetches the six real-world graphs of §4.4 (crack, finan512, fe_ocean, add32, bcsstk31, bcsstk33) from the SuiteSparse Matrix Collection, with download progress bars and a table comparing each graph with Table 4.1. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
