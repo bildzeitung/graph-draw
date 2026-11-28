@@ -160,6 +160,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 - **§3.3 example:** every printed u_ij / u_ji pair is swapped relative to eq. 3.4 and the prose ("u_ij adjacent to v_i"). For example, u₁,₂ is (−0.35, 0.55), not (5.35, 2.46). The swapped version would pull each vertex past its neighbour and collapse the layout.
 - **Eqs. 3.7/3.8:** the right-hand side should read c_i, not c_j.
 - **§3.7:** the worst-case coarsening ratio should be |V_{k−1}|/(|V_{k−1}| − 1), not |V_{k−1}|/(|V_{k−1}| + 1).
+- **§6.1:** the proposed per-level interlevel factor is ω_n = |V_n| / |V_{n+1}| (fine over coarse, so at least 1); the thesis prints it inverted. The author confirmed this.
 
 ## Samples
 
