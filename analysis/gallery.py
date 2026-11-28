@@ -5,8 +5,9 @@
 
 Each image shows one graph three times, side by side, with seed 0, and gives the
 exact crossing count and layout time under each drawing. The first two panels use
-the thesis preset; the third uses the current defaults. finan512 needs the
-real-world graphs (samples/download_real_world.py).
+the thesis preset; the third uses the current defaults. crack and finan512 need
+the real-world graphs (samples/download_real_world.py), and stars the anvaka
+corpus (samples/download_anvaka.py).
 """
 
 from __future__ import annotations
@@ -69,6 +70,15 @@ CASES: dict[str, tuple[str, str, list[tuple[str, dict[str, Any]]]]] = {
             CURRENT,
         ],
     ),
+    "stars": (
+        "anvaka/bench_starOfStars",
+        "starOfStars (4,795 vertices, 25 hubs with 39-299 leaves each), from anvaka's library comparison",
+        [
+            ("thesis defaults", {}),
+            ("current defaults without leaf discs", {"preset": "default", "leaf_discs": False}),
+            CURRENT,
+        ],
+    ),
 }
 DENSE = {"finan512"}  # drawn with thin edges and no node markers
 
@@ -89,7 +99,10 @@ CLUSTERS: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
     "lfr": (
         "lfr_0.1",
         "LFR benchmark, mixing 0.15: 1,000 vertices, 34 communities, coloured by community",
-        CLUSTER_PANELS,
+        [
+            *CLUSTER_PANELS[:3],
+            ("current defaults + cap sampling + long-range struts (256 x 64)", "current_cap_lr"),
+        ],
     ),
 }
 NAMES = [*CASES, *CLUSTERS]

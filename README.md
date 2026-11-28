@@ -193,7 +193,7 @@ The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig
 
 ## Gallery
 
-[`docs/gallery/`](docs/gallery/README.md) shows default and best-found layouts side by side: crack drawn with 0 crossings, the Sierpinski fractal emerging at ω 2.0, a 9,331-vertex tree under pruned coarsening, and finan512's ring of linked blocks.
+[`docs/gallery/`](docs/gallery/README.md) shows default and best-found layouts side by side: crack drawn with 0 crossings, the Sierpinski fractal emerging at ω 2.0, a 9,331-vertex tree under pruned coarsening and leaf discs, finan512's ring of linked blocks, a star of stars drawn as leaf discs, and LFR communities separated by long-range struts.
 
 ## Benson's extensions (2019–2020)
 

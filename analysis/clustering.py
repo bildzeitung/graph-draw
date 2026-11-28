@@ -57,6 +57,13 @@ METHODS: dict[str, dict[str, Any]] = {
 EXTRA_METHODS: dict[str, dict[str, Any]] = {
     "current": {},
     "current_cap_3d": {"strut_sampling": "cap", "strut_alpha": 1.0, "dimensions": 3},
+    # The community recipe from docs/longrange/: cap sampling with strong long-range struts.
+    "current_cap_lr": {
+        "strut_sampling": "cap",
+        "strut_alpha": 1.0,
+        "long_range_samples": 256,
+        "long_range_weight": 64.0,
+    },
 }
 
 app = typer.Typer(add_completion=False, rich_markup_mode="rich", help=__doc__.split("\n\n")[0])
