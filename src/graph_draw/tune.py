@@ -31,11 +31,13 @@ from typing import Annotated, Any
 from xml.sax.saxutils import escape as xml_escape
 
 import typer
+from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
 from ._console import fail, progress_bar, stderr_console, stdout_console
-from .config import LayoutConfig, config_to_toml, load_config
+from .algorithm import LayoutError
+from .config import Config, LayoutConfig, config_to_toml, load_config
 from .graph import UnsupportedGraphError, check_supported, layout_graph, load_graphml
 from .metrics import get_metric
 
@@ -379,6 +381,34 @@ def render_heatmap(
     return "\n".join(out) + "\n"
 
 
+def _sweep(
+    input: Path,
+    cfg: Config,
+    grid: dict[str, list[float | int]],
+    seeds: list[int],
+    metric_name: str,
+    lower_is_better: bool,
+    options: dict[str, Any],
+    workers: int,
+    quiet: bool,
+    err: Console,
+) -> list[Run]:
+    """run_grid under a progress bar showing the best single run so far."""
+    best_run: list[float | None] = [None]
+    with progress_bar(err, enabled=not quiet) as bar:
+        task = bar.add_task("Tuning", total=math.prod(len(v) for v in grid.values()) * len(seeds))
+
+        def on_run(done: int, n: int, run: Run) -> None:
+            current = best_run[0]
+            if current is None or (run.value < current if lower_is_better else run.value > current):
+                best_run[0] = run.value
+            bar.update(task, completed=done, description=f"Tuning · best run {_fmt(best_run[0] or 0)}")
+
+        return run_grid(
+            input, cfg.layout, grid, seeds, metric_name, options, workers, None if quiet else on_run
+        )
+
+
 # --------------------------------------------------------------------------- CLI
 
 PROG = "graph-draw-tune"
@@ -479,19 +509,13 @@ def main(
         )
 
     t0 = time.perf_counter()
-    best_run: list[float | None] = [None]
-    with progress_bar(err, enabled=not quiet) as bar:
-        task = bar.add_task("Tuning", total=total)
-
-        def on_run(done: int, n: int, run: Run) -> None:
-            current = best_run[0]
-            if current is None or (run.value < current if metric.lower_is_better else run.value > current):
-                best_run[0] = run.value
-            bar.update(task, completed=done, description=f"Tuning · best run {_fmt(best_run[0] or 0)}")
-
-        runs = run_grid(
-            input, cfg.layout, grid, seed_list, metric_name, options, workers, None if quiet else on_run
+    try:
+        runs = _sweep(
+            input, cfg, grid, seed_list, metric_name, metric.lower_is_better, options, workers, quiet, err
         )
+    except LayoutError as exc:
+        # Reported after the progress display has closed.
+        fail(PROG, f"{input}: {exc}", 1)
     summaries = summarise(runs, metric.lower_is_better)
     best = summaries[0]
 

@@ -21,6 +21,7 @@ class LayoutConfig:
     # Length of neighbour-of-neighbour struts, as a multiple of the edge strut length (§3.1, §5.1).
     strut_factor: float = 2.0
     # Centroid repulsion distance L_c, as a multiple of the edge strut length (§3.2, §5.1).
+    # 0 turns repulsion off; c_i then sits on the vertex and still counts in deg_H, acting as damping.
     centroid_factor: float = 2.0
     # Interlevel scale factor omega: strut length on level k is omega**k * L_beta (§3.9).
     interlevel_scale: float = 1.0

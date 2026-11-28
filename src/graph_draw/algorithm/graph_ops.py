@@ -10,8 +10,8 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
-EPS = 1e-12
-"""Distances below this are treated as zero (coincident points)."""
+COINCIDENT = 1e-12
+"""Points closer than this fraction of the relevant strut length count as coincident."""
 
 
 def orient(edges: np.ndarray) -> np.ndarray:
@@ -50,11 +50,15 @@ def random_unit_vectors(rng: np.random.Generator, k: int) -> np.ndarray:
     return np.column_stack([np.cos(theta), np.sin(theta)])
 
 
-def unit_vectors(diff: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Normalise each row of ``diff``; zero-length rows get a random direction."""
+def unit_vectors(diff: np.ndarray, rng: np.random.Generator, tol: float) -> np.ndarray:
+    """Normalise each row of ``diff``; rows shorter than ``tol`` get a random direction.
+
+    ``tol`` should scale with the drawing (e.g. COINCIDENT x strut length) so the
+    model stays scale-invariant.
+    """
     dist = np.hypot(diff[:, 0], diff[:, 1])
     unit = np.empty_like(diff)
-    ok = dist > EPS
+    ok = dist > tol
     unit[ok] = diff[ok] / dist[ok, None]
     if not ok.all():
         unit[~ok] = random_unit_vectors(rng, int((~ok).sum()))

@@ -56,3 +56,25 @@ def test_duplicate_edge_in_graphml_is_rejected(make_graphml):
     )
     with pytest.raises(UnsupportedGraphError, match="duplicate edges"):
         layout_graph(load_graphml(src), LayoutConfig(seed=5))
+
+
+def test_no_zero_length_edges_without_smoothing():
+    d = layout_graph(nx.path_graph(200), LayoutConfig(iterations=0, seed=1))
+    lengths = np.linalg.norm(d.positions[d.edges[:, 0]] - d.positions[d.edges[:, 1]], axis=1)
+    assert lengths.min() > 0
+
+
+def test_layout_is_scale_invariant():
+    g = nx.grid_2d_graph(10, 10)
+    big = layout_graph(g, LayoutConfig(seed=2, edge_strut_length=1.0)).positions
+    tiny = layout_graph(g, LayoutConfig(seed=2, edge_strut_length=1e-13)).positions
+    assert np.allclose(tiny / 1e-13, big, rtol=1e-6, atol=1e-9)
+
+
+@pytest.mark.parametrize(("omega", "bound"), [(2.0, "<="), (0.5, ">=")])
+def test_interlevel_scale_too_extreme_for_deep_hierarchy(omega, bound):
+    from graph_draw import LayoutError
+
+    # A star coarsens by one pair per level, so it has about as many levels as vertices.
+    with pytest.raises(LayoutError, match=f"interlevel_scale {bound}"):
+        layout_graph(nx.star_graph(300), LayoutConfig(interlevel_scale=omega, iterations=0, seed=1))

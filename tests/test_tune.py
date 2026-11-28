@@ -175,3 +175,11 @@ def test_cli_rejects_unsupported_graph(tmp_path, invoke):
     result = invoke(app, path, "-q")
     assert result.exit_code == 1
     assert "directed" in result.stderr
+
+
+def test_cli_extreme_interlevel_scale_is_a_clean_error(tmp_path, invoke):
+    path = tmp_path / "star.graphml"
+    nx.write_graphml(nx.star_graph(300), path)
+    result = invoke(app, path, "-q", "-j", 1, "--seeds", 1, "-p", "interlevel_scale=2", "-p", "iterations=0")
+    assert result.exit_code == 1
+    assert "interlevel_scale" in result.stderr

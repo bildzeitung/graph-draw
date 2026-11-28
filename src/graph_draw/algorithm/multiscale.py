@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -10,6 +11,14 @@ from ..config import LayoutConfig
 from .coarsening import build_hierarchy
 from .interpolation import interpolate
 from .smoothing import smooth
+
+MAX_STRUT_RANGE = 1e12
+"""Largest allowed ratio between strut lengths on different levels (omega**levels)."""
+
+
+class LayoutError(ValueError):
+    """The parameters cannot be applied to this graph."""
+
 
 ProgressFn = Callable[[str], None]
 """Receives human-readable progress messages."""
@@ -25,6 +34,27 @@ def strut_lengths(cfg: LayoutConfig, level: int) -> tuple[float, float, float]:
     """
     edge = cfg.edge_strut_length * cfg.interlevel_scale**level
     return edge, cfg.strut_factor * edge, cfg.centroid_factor * edge
+
+
+def check_strut_range(cfg: LayoutConfig, top: int) -> None:
+    """Refuse omega values whose strut lengths span more than MAX_STRUT_RANGE.
+
+    The edge strut on level k is omega**k * L_beta. Over a deep hierarchy (stars
+    and trees coarsen by as little as one pair per level) that overflows or
+    underflows, and well before then double precision can no longer represent
+    fine-level detail at coarse-level coordinates.
+    """
+    omega = cfg.interlevel_scale
+    if top == 0 or omega == 1.0:
+        return
+    log_range = top * abs(math.log10(omega))
+    if log_range > math.log10(MAX_STRUT_RANGE):
+        limit = MAX_STRUT_RANGE ** (1.0 / top)
+        bound = f"<= {limit:.4g}" if omega > 1 else f">= {1 / limit:.4g}"
+        raise LayoutError(
+            f"interlevel_scale {omega:g} over this graph's {top + 1} coarsening levels makes strut lengths "
+            f"span a factor of 1e{log_range:.0f}; use interlevel_scale {bound} for this graph"
+        )
 
 
 def layout_connected(
@@ -48,6 +78,7 @@ def layout_connected(
         return np.zeros((n, 2))
 
     levels = build_hierarchy(n, edges, cfg.coarsest_size, rng)
+    check_strut_range(cfg, len(levels) - 1)
     if progress:
         progress("levels: " + " -> ".join(str(lv.n) for lv in levels))
     total = sum(lv.n for lv in levels)

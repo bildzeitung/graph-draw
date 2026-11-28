@@ -14,6 +14,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from ._console import fail, progress_bar, stderr_console, stdout_console
+from .algorithm import LayoutError
 from .config import DEFAULT_CONFIG_TOML, Config, load_config
 from .graph import UnsupportedGraphError, layout_graph, load_graphml
 from .metrics import MetricResult, available_metrics, evaluate, get_metric
@@ -170,7 +171,7 @@ def _run(
                 progress=note,
                 on_work=lambda done, total: bar.update(task, completed=done, total=total),
             )
-        except UnsupportedGraphError as exc:
+        except (UnsupportedGraphError, LayoutError) as exc:
             raise _Failure(f"{input}: {exc}", 1) from exc
         note(f"layout took {time.perf_counter() - t0:.2f}s")
 

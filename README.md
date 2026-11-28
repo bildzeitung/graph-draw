@@ -155,7 +155,11 @@ uv run ruff format .          # format
 uv run ty check               # type check (ty, from Astral)
 ```
 
-The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig. 3.3, Appendix A). One printed value in the thesis is a typo: §3.2 gives c₂ = (4.80, 1.55), but eq. 3.3 gives (4.89, 1.55).
+The tests check the code against the thesis's worked examples (§3.2, §3.3, Fig. 3.3, Appendix A). Where a printed value disagrees with the equations, the code follows the equations. The known typos:
+- **§3.2 example:** gives c₂ = (4.80, 1.55); eq. 3.3 gives (4.89, 1.55).
+- **§3.3 example:** every printed u_ij / u_ji pair is swapped relative to eq. 3.4 and the prose ("u_ij adjacent to v_i"). For example, u₁,₂ is (−0.35, 0.55), not (5.35, 2.46). The swapped version would pull each vertex past its neighbour and collapse the layout.
+- **Eqs. 3.7/3.8:** the right-hand side should read c_i, not c_j.
+- **§3.7:** the worst-case coarsening ratio should be |V_{k−1}|/(|V_{k−1}| − 1), not |V_{k−1}|/(|V_{k−1}| + 1).
 
 ## Samples
 

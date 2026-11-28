@@ -7,6 +7,9 @@ import numpy as np
 from .coarsening import Level
 from .graph_ops import adjacency_matrix, random_unit_vectors
 
+_SAME_POINT = 1e-9
+"""Vertices closer than this fraction of the edge strut length count as coincident."""
+
 
 def interpolate(
     fine: Level, coarse_pos: np.ndarray, edge_strut: float, rng: np.random.Generator
@@ -15,8 +18,14 @@ def interpolate(
 
     A fine vertex that is the sole constituent of its coarse vertex inherits its
     position. When two fine vertices were collapsed together, each one is placed
-    at the mean of the coarse positions of its fine neighbours. If the pair ends
-    up coincident it is perturbed randomly, less than one strut length apart.
+    at the mean of the coarse positions of its fine neighbours.
+
+    Any vertices that end up at the same point are then perturbed randomly, so
+    that they lie less than one strut length apart (§3.8). The thesis expects
+    this only for a collapsed pair with identical neighbourhoods, but averaging
+    can also make vertices from different pairs coincide: in a chain x-y-v-t
+    matched as (x, y) and (v, t), y and v both land midway between the two
+    coarse vertices.
     """
     coarse_of = fine.coarse_of
     if coarse_of is None:
@@ -25,25 +34,26 @@ def interpolate(
 
     counts = np.bincount(coarse_of, minlength=len(coarse_pos))
     paired = counts[coarse_of] == 2
-    if not paired.any():
-        return pos
+    if paired.any():
+        a = adjacency_matrix(fine.n, fine.edges)
+        deg = np.asarray(a.sum(axis=1)).ravel()
+        avg = (a @ pos) / np.maximum(deg, 1.0)[:, None]
+        pos[paired] = avg[paired]
+    return separate_coincident(pos, edge_strut, rng)
 
-    a = adjacency_matrix(fine.n, fine.edges)
-    deg = np.asarray(a.sum(axis=1)).ravel()
-    avg = (a @ pos) / np.maximum(deg, 1.0)[:, None]
-    pos[paired] = avg[paired]
 
-    # Find each collapsed pair and nudge apart the ones that coincide.
-    order = np.argsort(coarse_of, kind="stable")
-    same = coarse_of[order][:-1] == coarse_of[order][1:]
-    firsts = order[:-1][same]
-    seconds = order[1:][same]
-    d = np.hypot(*(pos[firsts] - pos[seconds]).T)
-    close = d < 1e-9 * max(edge_strut, 1.0)
-    if close.any():
-        k = int(close.sum())
-        offset = random_unit_vectors(rng, k) * rng.uniform(0.05, 0.25, size=(k, 1)) * edge_strut
-        centre = 0.5 * (pos[firsts[close]] + pos[seconds[close]])
-        pos[firsts[close]] = centre + offset
-        pos[seconds[close]] = centre - offset
+def separate_coincident(pos: np.ndarray, edge_strut: float, rng: np.random.Generator) -> np.ndarray:
+    """Move every vertex that shares its position with another by 0.05-0.25 strut lengths.
+
+    Displacements are independent random directions, so the vertices of a
+    coincident group end up at most half a strut length apart.
+    """
+    tol = _SAME_POINT * edge_strut
+    keys = np.round((pos - pos.min(axis=0)) / tol)
+    _, inverse, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+    shared = counts[inverse.ravel()] > 1
+    if shared.any():
+        k = int(shared.sum())
+        pos = pos.copy()
+        pos[shared] += random_unit_vectors(rng, k) * rng.uniform(0.05, 0.25, size=(k, 1)) * edge_strut
     return pos

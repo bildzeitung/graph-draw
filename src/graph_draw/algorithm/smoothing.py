@@ -6,7 +6,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import spsolve_triangular
 
-from .graph_ops import adjacency_matrix, neighbour_of_neighbour_pairs, unit_vectors
+from .graph_ops import COINCIDENT, adjacency_matrix, neighbour_of_neighbour_pairs, unit_vectors
 
 
 def strut_endpoints(
@@ -20,16 +20,20 @@ def strut_endpoints(
     pi = pos[pairs[:, 0]]
     pj = pos[pairs[:, 1]]
     mid = 0.5 * (pi + pj)
-    half = 0.5 * length * unit_vectors(pi - pj, rng)
+    half = 0.5 * length * unit_vectors(pi - pj, rng, COINCIDENT * length)
     return mid + half, mid - half
 
 
-def centroid_vertices(pos: np.ndarray, lc: float, rng: np.random.Generator) -> np.ndarray:
+def centroid_vertices(
+    pos: np.ndarray, lc: float, rng: np.random.Generator, scale: float | None = None
+) -> np.ndarray:
     """Centroid repulsion vertices c_i, at distance L_c beyond each vertex, eq. (3.3).
 
-    A vertex lying exactly on the centroid gets a random direction.
+    A vertex on the centroid (within COINCIDENT x ``scale``, default L_c) gets a
+    random direction. With L_c = 0, c_i is the vertex's own current position.
     """
-    return pos + lc * unit_vectors(pos - pos.mean(axis=0), rng)
+    tol = COINCIDENT * (scale if scale is not None else lc)
+    return pos + lc * unit_vectors(pos - pos.mean(axis=0), rng, tol)
 
 
 def smooth(
@@ -78,7 +82,7 @@ def smooth(
             u_ij, u_ji = strut_endpoints(pos, pairs, length, rng)
             np.add.at(b, pairs[:, 0], u_ij)
             np.add.at(b, pairs[:, 1], u_ji)
-        b += centroid_vertices(pos, centroid_len, rng)
+        b += centroid_vertices(pos, centroid_len, rng, scale=edge_strut)
         pos = spsolve_triangular(lower, b + upper @ pos, lower=True)
     # Translate to the origin; the absolute position carries no meaning.
     return pos - pos.mean(axis=0)

@@ -111,3 +111,14 @@ def test_negative_seed_in_config_is_a_config_error(tmp_path, petersen_graphml, i
     result = invoke(app, petersen_graphml, "-c", cfg)
     assert result.exit_code == 2
     assert "seed must be >= 0" in result.stderr
+
+
+def test_extreme_interlevel_scale_is_a_clean_error(tmp_path, invoke):
+    src = tmp_path / "star.graphml"
+    nx.write_graphml(nx.star_graph(300), src)
+    cfg = tmp_path / "c.toml"
+    cfg.write_text("[layout]\ninterlevel_scale = 2.0\niterations = 0\n")
+    result = invoke(app, src, "-c", cfg)
+    assert result.exit_code == 1
+    assert "interlevel_scale" in result.stderr
+    assert "Traceback" not in result.stderr

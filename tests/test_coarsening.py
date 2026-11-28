@@ -50,3 +50,15 @@ def test_interpolation_separates_collapsed_pairs():
     levels = build_hierarchy(2, np.array([[0, 1]]), 2, rng)
     pos = interpolate(levels[0], np.zeros((1, 2)), 1.0, rng)
     assert np.linalg.norm(pos[0] - pos[1]) > 0
+
+
+def test_interpolation_separates_coincident_vertices_from_different_pairs():
+    # Chain matched as (0,1), (2,3), (4,5): Algorithm 6 puts 1 and 2 (and 3 and 4) at the same point.
+    from graph_draw.algorithm.coarsening import Level
+
+    lv = Level(n=6, edges=np.array([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]), weights=np.ones(6))
+    lv.coarse_of = np.array([0, 0, 1, 1, 2, 2])
+    pos = interpolate(lv, np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]), 1.0, np.random.default_rng(0))
+    d = np.linalg.norm(pos[:, None] - pos[None, :], axis=2) + np.eye(6)
+    assert d.min() > 0.01
+    assert d.min() < 1.0  # perturbation stays under one strut length

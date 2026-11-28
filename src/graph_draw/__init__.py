@@ -14,6 +14,7 @@ Typical use::
 
 from importlib.metadata import PackageNotFoundError, version
 
+from .algorithm import LayoutError
 from .config import Config, LayoutConfig, RenderConfig, load_config
 from .graph import LaidOutGraph, UnsupportedGraphError, check_supported, layout_graph, load_graphml
 from .svg import render_svg
@@ -27,6 +28,7 @@ __all__ = [
     "Config",
     "LaidOutGraph",
     "LayoutConfig",
+    "LayoutError",
     "RenderConfig",
     "UnsupportedGraphError",
     "__version__",
