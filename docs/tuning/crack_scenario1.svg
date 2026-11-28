@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="544" height="566" viewBox="0 0 544 566" font-family="system-ui, sans-serif">
+<style>.bg{fill:#fcfcfb}.ink{fill:#1a1a19}.muted{fill:#6b6a66}.on-dark{fill:#ffffff}.best{fill:none;stroke:#1a1a19;stroke-width:3}.c0{fill:#cde2fb}.c1{fill:#b7d3f6}.c2{fill:#9ec5f4}.c3{fill:#86b6ef}.c4{fill:#6da7ec}.c5{fill:#5598e7}.c6{fill:#3987e5}.c7{fill:#2a78d6}.c8{fill:#256abf}.c9{fill:#1c5cab}.c10{fill:#184f95}.c11{fill:#104281}.c12{fill:#0d366b}@media (prefers-color-scheme: dark){.bg{fill:#1a1a19}.ink{fill:#ecebe8}.muted{fill:#a3a29e}.on-dark{fill:#1a1a19}.best{stroke:#ecebe8}.c0{fill:#0d366b}.c1{fill:#104281}.c2{fill:#184f95}.c3{fill:#1c5cab}.c4{fill:#256abf}.c5{fill:#2a78d6}.c6{fill:#3987e5}.c7{fill:#5598e7}.c8{fill:#6da7ec}.c9{fill:#86b6ef}.c10{fill:#9ec5f4}.c11{fill:#b7d3f6}.c12{fill:#cde2fb}}</style>
+<rect class="bg" width="544" height="566"/>
+<text class="ink" x="120" y="28" font-size="16" font-weight="600">crack: mean crossings over 5 seeds</text>
+<text class="muted" x="120" y="50" font-size="12">best: strut_factor 2, centroid_factor 32 → 1.39k</text>
+<text class="muted" x="110" y="106.0" font-size="12" text-anchor="end">32</text>
+<g><title>strut_factor 1, centroid_factor 32: mean 1498.4 ± 131 (n=5)</title><rect class="c0" x="121" y="71" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="106.0" font-size="12" text-anchor="middle">1.5k</text></g>
+<g><title>strut_factor 2, centroid_factor 32: mean 1392.8 ± 133 (n=5)</title><rect class="c0" x="185" y="71" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="106.0" font-size="12" text-anchor="middle">1.39k</text></g>
+<rect class="best" x="186.5" y="72.5" width="59" height="59" rx="4"/>
+<g><title>strut_factor 4, centroid_factor 32: mean 1482 ± 193 (n=5)</title><rect class="c0" x="249" y="71" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="106.0" font-size="12" text-anchor="middle">1.48k</text></g>
+<g><title>strut_factor 8, centroid_factor 32: mean 3282.8 ± 432 (n=5)</title><rect class="c2" x="313" y="71" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="106.0" font-size="12" text-anchor="middle">3.28k</text></g>
+<g><title>strut_factor 16, centroid_factor 32: mean 16763.6 ± 963 (n=5)</title><rect class="c5" x="377" y="71" width="62" height="62" rx="4"/><text class="ink" x="408.0" y="106.0" font-size="12" text-anchor="middle">16.8k</text></g>
+<g><title>strut_factor 32, centroid_factor 32: mean 78161.8 ± 2.35e+03 (n=5)</title><rect class="c8" x="441" y="71" width="62" height="62" rx="4"/><text class="on-dark" x="472.0" y="106.0" font-size="12" text-anchor="middle">78.2k</text></g>
+<text class="muted" x="110" y="170.0" font-size="12" text-anchor="end">16</text>
+<g><title>strut_factor 1, centroid_factor 16: mean 1795 ± 233 (n=5)</title><rect class="c0" x="121" y="135" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="170.0" font-size="12" text-anchor="middle">1.79k</text></g>
+<g><title>strut_factor 2, centroid_factor 16: mean 1858.8 ± 250 (n=5)</title><rect class="c1" x="185" y="135" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="170.0" font-size="12" text-anchor="middle">1.86k</text></g>
+<g><title>strut_factor 4, centroid_factor 16: mean 3826.6 ± 419 (n=5)</title><rect class="c2" x="249" y="135" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="170.0" font-size="12" text-anchor="middle">3.83k</text></g>
+<g><title>strut_factor 8, centroid_factor 16: mean 17874.2 ± 883 (n=5)</title><rect class="c5" x="313" y="135" width="62" height="62" rx="4"/><text class="ink" x="344.0" y="170.0" font-size="12" text-anchor="middle">17.9k</text></g>
+<g><title>strut_factor 16, centroid_factor 16: mean 79592.4 ± 2.32e+03 (n=5)</title><rect class="c8" x="377" y="135" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="170.0" font-size="12" text-anchor="middle">79.6k</text></g>
+<g><title>strut_factor 32, centroid_factor 16: mean 206079 ± 2.12e+03 (n=5)</title><rect class="c9" x="441" y="135" width="62" height="62" rx="4"/><text class="on-dark" x="472.0" y="170.0" font-size="12" text-anchor="middle">206k</text></g>
+<text class="muted" x="110" y="234.0" font-size="12" text-anchor="end">8</text>
+<g><title>strut_factor 1, centroid_factor 8: mean 3085.2 ± 409 (n=5)</title><rect class="c1" x="121" y="199" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="234.0" font-size="12" text-anchor="middle">3.09k</text></g>
+<g><title>strut_factor 2, centroid_factor 8: mean 5191.4 ± 455 (n=5)</title><rect class="c2" x="185" y="199" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="234.0" font-size="12" text-anchor="middle">5.19k</text></g>
+<g><title>strut_factor 4, centroid_factor 8: mean 20348.4 ± 938 (n=5)</title><rect class="c5" x="249" y="199" width="62" height="62" rx="4"/><text class="ink" x="280.0" y="234.0" font-size="12" text-anchor="middle">20.3k</text></g>
+<g><title>strut_factor 8, centroid_factor 8: mean 82540 ± 2.04e+03 (n=5)</title><rect class="c8" x="313" y="199" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="234.0" font-size="12" text-anchor="middle">82.5k</text></g>
+<g><title>strut_factor 16, centroid_factor 8: mean 207927 ± 1.87e+03 (n=5)</title><rect class="c9" x="377" y="199" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="234.0" font-size="12" text-anchor="middle">208k</text></g>
+<g><title>strut_factor 32, centroid_factor 8: mean 361801 ± 5.93e+03 (n=5)</title><rect class="c10" x="441" y="199" width="62" height="62" rx="4"/><text class="on-dark" x="472.0" y="234.0" font-size="12" text-anchor="middle">362k</text></g>
+<text class="muted" x="110" y="298.0" font-size="12" text-anchor="end">4</text>
+<g><title>strut_factor 1, centroid_factor 4: mean 9270.6 ± 660 (n=5)</title><rect class="c4" x="121" y="263" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="298.0" font-size="12" text-anchor="middle">9.27k</text></g>
+<g><title>strut_factor 2, centroid_factor 4: mean 25586.4 ± 1.1e+03 (n=5)</title><rect class="c5" x="185" y="263" width="62" height="62" rx="4"/><text class="ink" x="216.0" y="298.0" font-size="12" text-anchor="middle">25.6k</text></g>
+<g><title>strut_factor 4, centroid_factor 4: mean 88829.8 ± 1.81e+03 (n=5)</title><rect class="c8" x="249" y="263" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="298.0" font-size="12" text-anchor="middle">88.8k</text></g>
+<g><title>strut_factor 8, centroid_factor 4: mean 212284 ± 1.49e+03 (n=5)</title><rect class="c9" x="313" y="263" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="298.0" font-size="12" text-anchor="middle">212k</text></g>
+<g><title>strut_factor 16, centroid_factor 4: mean 364145 ± 4.51e+03 (n=5)</title><rect class="c10" x="377" y="263" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="298.0" font-size="12" text-anchor="middle">364k</text></g>
+<g><title>strut_factor 32, centroid_factor 4: mean 540065 ± 4.88e+03 (n=5)</title><rect class="c11" x="441" y="263" width="62" height="62" rx="4"/><text class="on-dark" x="472.0" y="298.0" font-size="12" text-anchor="middle">540k</text></g>
+<text class="muted" x="110" y="362.0" font-size="12" text-anchor="end">2</text>
+<g><title>strut_factor 1, centroid_factor 2: mean 38376 ± 1.52e+03 (n=5)</title><rect class="c6" x="121" y="327" width="62" height="62" rx="4"/><text class="ink" x="152.0" y="362.0" font-size="12" text-anchor="middle">38.4k</text></g>
+<g><title>strut_factor 2, centroid_factor 2: mean 101607 ± 1.86e+03 (n=5)</title><rect class="c8" x="185" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="216.0" y="362.0" font-size="12" text-anchor="middle">102k</text></g>
+<g><title>strut_factor 4, centroid_factor 2: mean 220944 ± 2.33e+03 (n=5)</title><rect class="c9" x="249" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="362.0" font-size="12" text-anchor="middle">221k</text></g>
+<g><title>strut_factor 8, centroid_factor 2: mean 370299 ± 5.74e+03 (n=5)</title><rect class="c10" x="313" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="362.0" font-size="12" text-anchor="middle">370k</text></g>
+<g><title>strut_factor 16, centroid_factor 2: mean 543142 ± 5.8e+03 (n=5)</title><rect class="c11" x="377" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="362.0" font-size="12" text-anchor="middle">543k</text></g>
+<g><title>strut_factor 32, centroid_factor 2: mean 712537 ± 7.23e+03 (n=5)</title><rect class="c12" x="441" y="327" width="62" height="62" rx="4"/><text class="on-dark" x="472.0" y="362.0" font-size="12" text-anchor="middle">713k</text></g>
+<text class="muted" x="110" y="426.0" font-size="12" text-anchor="end">1</text>
+<g><title>strut_factor 1, centroid_factor 1: mean 128885 ± 1.62e+03 (n=5)</title><rect class="c8" x="121" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="152.0" y="426.0" font-size="12" text-anchor="middle">129k</text></g>
+<g><title>strut_factor 2, centroid_factor 1: mean 240371 ± 2.04e+03 (n=5)</title><rect class="c10" x="185" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="216.0" y="426.0" font-size="12" text-anchor="middle">240k</text></g>
+<g><title>strut_factor 4, centroid_factor 1: mean 383177 ± 4.43e+03 (n=5)</title><rect class="c11" x="249" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="280.0" y="426.0" font-size="12" text-anchor="middle">383k</text></g>
+<g><title>strut_factor 8, centroid_factor 1: mean 549459 ± 5.12e+03 (n=5)</title><rect class="c11" x="313" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="344.0" y="426.0" font-size="12" text-anchor="middle">549k</text></g>
+<g><title>strut_factor 16, centroid_factor 1: mean 721537 ± 9.9e+03 (n=5)</title><rect class="c12" x="377" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="408.0" y="426.0" font-size="12" text-anchor="middle">722k</text></g>
+<g><title>strut_factor 32, centroid_factor 1: mean 841837 ± 1.28e+04 (n=5)</title><rect class="c12" x="441" y="391" width="62" height="62" rx="4"/><text class="on-dark" x="472.0" y="426.0" font-size="12" text-anchor="middle">842k</text></g>
+<text class="muted" x="152.0" y="472" font-size="12" text-anchor="middle">1</text>
+<text class="muted" x="216.0" y="472" font-size="12" text-anchor="middle">2</text>
+<text class="muted" x="280.0" y="472" font-size="12" text-anchor="middle">4</text>
+<text class="muted" x="344.0" y="472" font-size="12" text-anchor="middle">8</text>
+<text class="muted" x="408.0" y="472" font-size="12" text-anchor="middle">16</text>
+<text class="muted" x="472.0" y="472" font-size="12" text-anchor="middle">32</text>
+<text class="ink" x="312.0" y="492" font-size="13" text-anchor="middle">strut_factor</text>
+<text class="ink" transform="translate(28 262.0) rotate(-90)" font-size="13" text-anchor="middle">centroid_factor</text>
+<text class="muted" x="120" y="504" font-size="11">mean crossings (log scale)</text>
+<rect class="c0" x="120" y="510" width="16" height="12" rx="2"/>
+<rect class="c1" x="138" y="510" width="16" height="12" rx="2"/>
+<rect class="c2" x="156" y="510" width="16" height="12" rx="2"/>
+<rect class="c3" x="174" y="510" width="16" height="12" rx="2"/>
+<rect class="c4" x="192" y="510" width="16" height="12" rx="2"/>
+<rect class="c5" x="210" y="510" width="16" height="12" rx="2"/>
+<rect class="c6" x="228" y="510" width="16" height="12" rx="2"/>
+<rect class="c7" x="246" y="510" width="16" height="12" rx="2"/>
+<rect class="c8" x="264" y="510" width="16" height="12" rx="2"/>
+<rect class="c9" x="282" y="510" width="16" height="12" rx="2"/>
+<rect class="c10" x="300" y="510" width="16" height="12" rx="2"/>
+<rect class="c11" x="318" y="510" width="16" height="12" rx="2"/>
+<rect class="c12" x="336" y="510" width="16" height="12" rx="2"/>
+<text class="muted" x="120" y="538" font-size="11">1.39k</text>
+<text class="muted" x="352" y="538" font-size="11" text-anchor="end">842k</text>
+</svg>

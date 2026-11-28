@@ -1,0 +1,28 @@
+# Tuned for samples/graphs/real_world/finan512.graphml with graph-draw-tune (scenario2):
+# mean 4,219,900 ± 22,454 crossings over 3 seeds at 20 iterations. See docs/tuning/README.md.
+
+[layout]
+iterations = 20
+edge_strut_length = 1.0
+strut_factor = 4.0
+centroid_factor = 1.0
+interlevel_scale = 1.8
+coarsest_size = 5
+
+[render]
+width = 1000.0
+height = 1000.0
+margin = 20.0
+background = "#ffffff"
+node_radius = 0.0
+node_fill = "#1f77b4"
+node_stroke = "#ffffff"
+node_stroke_width = 0.0
+edge_stroke = "#888888"
+edge_width = 0.4
+edge_opacity = 0.8
+labels = false
+label_attribute = "label"
+font_size = 10.0
+font_family = "sans-serif"
+label_color = "#222222"

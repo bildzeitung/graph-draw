@@ -56,6 +56,8 @@ On the mismatches:
 - **finan512 and fe_ocean:** the edge counts match exactly, so the extra vertex in Table 4.1 is probably an off-by-one.
 - **bcsstk31:** the matrix has two vertices joined only to each other. Dropping them gives exactly the thesis's 35 586 vertices, but it also removes their edge.
 
+Tuned settings for each graph are in [`configs/tuned/`](configs/tuned/), from the parameter study in [`docs/tuning/`](../docs/tuning/README.md). With them, all six match or beat Table 4.2.
+
 `render_all.sh` draws these graphs with `large.toml` when they are present. At the default settings the dense ones (finan512, fe_ocean, bcsstk31/33) come out much murkier than the drawings in Figs. 4.4–4.6, and crack and finan512 show the centroid hole. The Chapter 4 parameter settings aren't given in the thesis, so no configs for them are included.
 
 ## Configs (`configs/`)

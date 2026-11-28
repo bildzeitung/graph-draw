@@ -113,7 +113,7 @@ uv run graph-draw-tune samples/graphs/sierpinski_3282.graphml \
 | `--best FILE` | Writes the base config with the best parameters, ready for `graph-draw -c` |
 | `--heatmap FILE` | Writes an SVG heatmap of the mean metric, like Figs. 5.1(a)–5.4(a). Needs exactly two swept parameters |
 
-The example above runs 180 layouts in about 15 s on 24 cores. In a terminal, a progress bar shows runs done, the best single run so far and an ETA. The ranked table goes to stdout; progress, the best setting and the files written go to stderr. `-q` turns off everything except the table.
+[`docs/tuning/`](docs/tuning/README.md) has the results of tuning the six real-world graphs. With the settings found there, every one matches or beats its thesis Table 4.2 crossing count. The example above runs 180 layouts in about 15 s on 24 cores. In a terminal, a progress bar shows runs done, the best single run so far and an ETA. The ranked table goes to stdout; progress, the best setting and the files written go to stderr. `-q` turns off everything except the table.
 
 ## Project layout
 
