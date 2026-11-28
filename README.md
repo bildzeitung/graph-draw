@@ -211,7 +211,7 @@ The most useful finding: with ω around 1.5, centroid repulsion can be switched 
 
 ## Samples
 
-[`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/download_real_world.py` fetches the six real-world graphs of §4.4 (crack, finan512, fe_ocean, add32, bcsstk31, bcsstk33) from the SuiteSparse Matrix Collection, with download progress bars and a table comparing each graph with Table 4.1. `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
+[`samples/`](samples/README.md) holds the test graphs from the thesis (Appendix A, Chapters 4 and 5), rebuilt by `samples/generate.py`, and configs for the parameter settings in the Chapter 5 figures. `samples/download_real_world.py` fetches the six real-world graphs of §4.4 (crack, finan512, fe_ocean, add32, bcsstk31, bcsstk33) from the SuiteSparse Matrix Collection, with download progress bars and a table comparing each graph with Table 4.1. `samples/download_anvaka.py` fetches 77 more (real networks, SuiteSparse shapes, the ngraph.forcelayout layout benchmark) from [anvaka's library comparison](https://github.com/anvaka/graph-drawing-libraries). `samples/render_all.sh` renders them to `samples/svg/`, which is not tracked by git.
 
 ## License
 

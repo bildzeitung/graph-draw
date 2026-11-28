@@ -6,6 +6,7 @@ Test graphs rebuilt from the thesis ([`docs/thesis-main.pdf`](../docs/thesis-mai
 uv run python samples/generate.py              # graphs/ and configs/ (graphs up to ~10k vertices)
 uv run python samples/generate.py --large      # also the 55k-100k vertex graphs
 uv run python samples/download_real_world.py   # graphs/real_world/: the six real-world graphs
+uv run python samples/download_anvaka.py       # graphs/anvaka/: 77 graphs from anvaka's library comparison
 samples/render_all.sh                          # svg/ (not tracked by git), about a minute without the extras
 ```
 
@@ -60,6 +61,30 @@ On the mismatches:
 Tuned settings for each graph are in [`configs/tuned/`](configs/tuned/), from the parameter study in [`docs/tuning/`](../docs/tuning/README.md). With them, all six match or beat Table 4.2.
 
 `render_all.sh` draws these graphs with `large.toml` when they are present. At the default settings the dense ones (finan512, fe_ocean, bcsstk31/33) come out much murkier than the drawings in Figs. 4.4–4.6, and crack and finan512 show the centroid hole. The Chapter 4 parameter settings aren't given in the thesis, so no configs for them are included.
+
+## anvaka's library comparison (`graphs/anvaka/`)
+
+[anvaka/graph-drawing-libraries](https://github.com/anvaka/graph-drawing-libraries) draws one set of graphs with twenty-odd JavaScript libraries. `download_anvaka.py` rebuilds every fixed-size graph in its picker (`src/app/graphs.js`) the way its loader (`src/app/loadGraph.js`) does. That gives 77 graphs from four sources:
+
+| Group | Graphs | \|V\| (largest component) | Source |
+|---|---:|---|---|
+| Real graphs, with names | 9 | 77–74 101 | ngraph.forcelayout demo data: WordNet mammals and nouns, London Underground, countries, chess openings, US counties, languages, metros; plus Les Misérables |
+| Generated | 10 | 402–100 000 | grids, binary trees, Watts–Strogatz, Barabási–Albert, a 20³ cube, 8 planted groups, many pieces |
+| SuiteSparse, by shape | 34 | 38–24 831 | grids and meshes, rings and solids, chains, trees, hubs and stars, groups, many pieces, real networks, blobs |
+| Layout benchmark | 24 | 96–7 237 | the ngraph.forcelayout benchmark set: stars of stars, hubs, caterpillars, forests, communities, SBM, RGG, power grid, … |
+
+What the script does to each graph:
+- **Edges:** made undirected, with self-loops and repeats dropped, and only the largest connected component kept. 22 graphs lose vertices this way, most of all the "many pieces" ones (`gen_pieces300` keeps 402 of 10 000), `languages`, `world_metros` and `bench_npmMix4`.
+- **Generated graphs:** Barabási–Albert, the planted groups and the pieces are exact ports, with the browser's seeded random sequence. Watts–Strogatz comes from networkx, so it is the same kind of graph but not the same graph.
+- **SuiteSparse graphs:** these come from the mirror that anvaka uses, which has one vertex per row or column index. So rectangular LP matrices give graphs on the column count, as in the browser.
+- **Community labels:** the field that the demo colours by becomes an integer `community` attribute, so the community-separation metric works on 7 of the named graphs and on `gen_groups8x250`. The named graphs also keep a `label` attribute.
+- **Two duplicates:** `bench_CSphd` is the same graph as `ss_CSphd`, and `bench_powerGrid` is the same as `ss_USpowerGrid`.
+
+Downloads are cached in `samples/.cache/anvaka/`. The GraphML files go to `samples/graphs/anvaka/`, which git ignores, together with `manifest.csv`, which lists each graph's picker group, source and licence, sizes, dropped vertices and the meaning of its community label. Pass graph names to fetch only some, `--list` to see them all, or `--force` to download again. Analysis code finds the graphs as `anvaka/<name>`.
+
+**Smoke test (Nov 28, 2026):** at the default settings, 76 of the 77 graphs lay out. Most take well under a second. `gen_ba100k` takes 42 s, `bench_megaStars` 7 s, and `gen_ba20k` 5 s.
+
+The exception is `bench_npmMix4` (7 000 vertices, one hub of degree 5 334), which fails with a `LayoutError`. Coarsening stalls on it and makes 169 levels: 555 degree-2 vertices are joined only to two hubs, and matching merges each hub with just one neighbour per level, so excess ω makes strut lengths span 10³⁰. This is a coarsening weakness that the thesis graphs never showed.
 
 ## Configs (`configs/`)
 
