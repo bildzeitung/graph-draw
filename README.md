@@ -90,6 +90,9 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `twin_fans` | With leaf discs: degree-2 vertices between the same two hubs are smoothed as one and drawn as a column across the line between the hubs, with no crossings among them. Neutral overall; see [`docs/leafdiscs/`](docs/leafdiscs/README.md) | `false` | `false` |
 | `hub_degree` | With all struts: a vertex of higher degree gets a random cycle of `hub_struts` struts per neighbour instead of struts between all its neighbours. A speed option for hubs with thousands of non-leaf neighbours (npmMix4: 32 s → 2 s) that costs crossings; 0 turns it off. See [`docs/leafdiscs/`](docs/leafdiscs/README.md) | 0 | 0 |
 | `hub_struts` | Hub thinning: struts per hub neighbour | 4 | 4 |
+| `stress_epochs` | Epochs of stress SGD (Zheng et al. 2019) after the finest level, over all vertex pairs; 0 turns it off. See [`docs/stress/`](docs/stress/README.md) | 0 | 0 |
+| `stress_eta_max` | Initial SGD step: 0 is Zheng et al.'s d_max², which lays the graph out afresh from the multilevel start; smaller keeps more of it | 0 | 0 |
+| `stress_max_vertices` | Graphs above this many vertices are not refined (all-pairs distances need n² memory) | 3000 | 3000 |
 | `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 | 1, 1, 1 |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random | random |
 

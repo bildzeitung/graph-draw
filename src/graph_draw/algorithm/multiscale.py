@@ -24,6 +24,7 @@ from .leafdiscs import (
 from .leafdiscs import edge_lengths as disc_edge_lengths
 from .longrange import LongRange
 from .smoothing import smooth
+from .stress import refine as stress_refine
 from .struts import choose_struts
 
 MAX_STRUT_RANGE = 1e12
@@ -286,4 +287,8 @@ def layout_connected(
         done += level.n
         if on_work:
             on_work(done, total)
+    if cfg.stress_epochs > 0:
+        pos = stress_refine(
+            pos, n, edges, cfg.stress_epochs, cfg.stress_eta_max, rng, cfg.stress_max_vertices
+        )
     return pos

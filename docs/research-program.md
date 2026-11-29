@@ -29,7 +29,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 2.10 | 3D layouts | Are 3D layouts worth exposing, and do they help 2D? | 3D on the real-world graphs; a 3D output format; 3D layout flattened as a 2D start | M | Done |
 | 4.1 | Baseline comparison | How does graph-draw compare with current methods on the same graphs? | Run Graphviz sfdp, an SGD stress layout and ForceAtlas2 on the sample and real-world graphs | M | Not started |
 | 4.2 | Standard benchmarks and metrics | Are results here comparable with the literature? | Stress and neighbourhood preservation added; adopt benchmark sets from Di Bartolomeo et al. | M | In progress |
-| 4.3 | Stress-based refinement | Does an SGD stress pass at the finest level improve drawings? | Finest-level SGD refinement against current smoothing, scored on crossings and stress | M | Not started |
+| 4.3 | Stress-based refinement | Does an SGD stress pass at the finest level improve drawings? | Finest-level SGD refinement against current smoothing, scored on crossings and stress | M | Done |
 | 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Parked |
 | 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Done |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
@@ -220,6 +220,14 @@ Three things changed. Stress minimisation became the quality reference and got f
 
 The method descriptions come from abstracts and secondary summaries; the papers should be read before relying on their numbers.
 
+### 4.3 Stress-based refinement
+
+**Result (Nov 28, 2026):** a finest-level stress pass is now an option (`stress_epochs`, `stress_eta_max`, `stress_max_vertices`): SGD on all-pairs stress after the finest level, for graphs of up to 3,000 vertices.
+- **Small graphs:** it fixes graph-draw's small drawings (Rome balanced regret 2.28 → 1.31), but SGD from a random start does as well. The multilevel start makes no measurable difference.
+- **500–3,000 vertices:** stress falls on almost every graph, but crossings multiply on trees and leafy graphs (tree_06_04: 78 → 15,640), and balanced regret goes from 1.17 to 2.0.
+
+Off by default. See [`docs/stress/`](stress/README.md).
+
 ### 4.5 Sampling for scale
 
 **Result (Nov 28, 2026):** sampled long-range struts are now an option (`long_range_samples`). Each iteration, every vertex draws random partners. A partner at graph distance d ≥ 3 gets a push-only strut of (d / 2) × the neighbour-of-neighbour strut length, with distances estimated from 16 pivots on large levels.
@@ -260,6 +268,12 @@ These hold for every target, so they belong in the core before any integration.
 - **Causes:** leaf rings shrink onto their hubs, nothing acts beyond two hops, and edge lengths vary 10–20×. No existing option fixes all three.
 
 A finest-level stress pass (4.3) is the likely fix, and porting (5.1) should wait for it. See [`docs/smallgraphs/`](smallgraphs/README.md).
+
+**Stress pass (4.3, Nov 28, 2026): it fixes small graphs, but the credit goes to SGD.** With a finest-level stress pass (`stress_epochs`, 30 epochs of Zheng et al.'s SGD), graph-draw goes from last to second on the Rome graphs: balanced regret 1.31, behind only Kamada–Kawai at 1.29 and ahead of fcose and neato.
+- **No gain from the multilevel start:** SGD alone from a random start scores the same (crossings p = 0.99, stress p = 0.12, paired over 225 graphs) in about 3 ms instead of about 130 ms.
+- **Larger graphs:** on 72 graphs of 500–3,000 vertices the pass doubles the balanced regret and multiplies crossings on trees and leafy graphs by up to 200×, so it stays off by default.
+
+So at diagram size the best layout tested is SGD on its own, and graph-draw's strengths (crossings and shape on trees, hubs and larger graphs) show from about 50 vertices up. Whether pillar 5 targets small diagrams with an SGD path, or large networks with graph-draw itself, is a decision for the author. See [`docs/stress/`](stress/README.md).
 
 ## How we evaluate
 

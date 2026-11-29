@@ -83,6 +83,14 @@ class LayoutConfig:
     # gets a random cycle of hub_struts struts per neighbour instead of all pairs. 0 turns it off.
     hub_degree: int = 0
     hub_struts: int = 4
+    # Finest-level stress refinement (research program 4.3, docs/stress/): after the finest level,
+    # this many epochs of SGD on all-pairs stress (Zheng, Pawar and Goodman 2019). 0 turns it off.
+    stress_epochs: int = 0
+    # Initial SGD step. 0: Zheng et al.'s d_max^2, which lays the graph out afresh from the
+    # multilevel start; smaller keeps more of the multilevel layout. It falls to 0.1.
+    stress_eta_max: float = 0.0
+    # Graphs above this many vertices are not refined (all-pairs distances need n^2 memory).
+    stress_max_vertices: int = 3000
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -107,6 +115,12 @@ class LayoutConfig:
             raise ValueError("layout.hub_struts must be >= 1")
         if self.long_range_samples < 0:
             raise ValueError("layout.long_range_samples must be >= 0")
+        if self.stress_epochs < 0:
+            raise ValueError("layout.stress_epochs must be >= 0")
+        if self.stress_eta_max < 0:
+            raise ValueError("layout.stress_eta_max must be >= 0")
+        if self.stress_max_vertices < 0:
+            raise ValueError("layout.stress_max_vertices must be >= 0")
         if self.long_range_pivots < 1:
             raise ValueError("layout.long_range_pivots must be >= 1")
         if self.long_range_mode not in LONG_RANGE_MODES:
@@ -159,6 +173,9 @@ PRESETS: dict[str, dict[str, Any]] = {
         "twin_fans": False,
         "hub_degree": 0,
         "hub_struts": 4,
+        "stress_epochs": 0,
+        "stress_eta_max": 0.0,
+        "stress_max_vertices": 3000,
     },
 }
 

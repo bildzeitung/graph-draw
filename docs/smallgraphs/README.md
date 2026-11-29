@@ -6,6 +6,8 @@ Research program pillar 5 is about getting graph-draw into diagram tools (Mermai
 
 ![Drawings of six small graphs by graph-draw and four baselines](drawings.png)
 
+**Follow-up (4.3):** a finest-level stress pass closes the gap, but SGD alone does as well. See [`docs/stress/`](../stress/README.md).
+
 ## Setup
 
 **Corpus** (`samples/small_graphs.py`, 285 graphs):

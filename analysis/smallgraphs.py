@@ -68,9 +68,22 @@ GRAPHDRAW: dict[str, dict[str, Any]] = {
     "graphdraw_c2": {"centroid_factor": 2.0},
     "graphdraw_lr16": {"long_range_samples": 16, "long_range_weight": 4.0},
     "graphdraw_lr64": {"long_range_samples": 64, "long_range_weight": 16.0},
+    # Finest-level stress refinement (docs/stress/): SGD epochs, and the initial step (0: Zheng's d_max^2).
+    "graphdraw_sgd15": {"stress_epochs": 15},
+    "graphdraw_sgd30": {"stress_epochs": 30},
+    "graphdraw_sgd15_eta4": {"stress_epochs": 15, "stress_eta_max": 4.0},
+    "graphdraw_sgd15_eta1": {"stress_epochs": 15, "stress_eta_max": 1.0},
+    "graphdraw_lr16_sgd15_eta4": {
+        "long_range_samples": 16,
+        "long_range_weight": 4.0,
+        "stress_epochs": 15,
+        "stress_eta_max": 4.0,
+    },
 }
-PY_ALGOS = (*GRAPHDRAW, "fr", "kk")
-ALGOS = (*GRAPHDRAW, *JS_ALGOS, "fr", "kk")
+# sgd: Zheng et al.'s stress SGD alone, 30 epochs from a random start (the control for the
+# graph-draw start).
+PY_ALGOS = (*GRAPHDRAW, "fr", "kk", "sgd")
+ALGOS = (*GRAPHDRAW, *JS_ALGOS, "fr", "kk", "sgd")
 # metric -> higher is better
 METRICS = {
     "crossings": False,
@@ -120,6 +133,11 @@ def _python_layout(job: dict[str, Any]) -> dict[str, Any]:
         options = dict(GRAPHDRAW[job["algo"]])
         cfg = layout_preset(options.pop("preset", "default"), seed=job["seed"], **options)
         pos = layout_connected(n, edges, cfg, np.random.default_rng(job["seed"]))
+    elif job["algo"] == "sgd":
+        from graph_draw.algorithm.stress import refine
+
+        rng = np.random.default_rng(job["seed"])
+        pos = refine(rng.uniform(-1.0, 1.0, size=(n, 2)) * math.sqrt(n), n, edges, 30, 0.0, rng, n)
     else:
         g = nx.Graph()
         g.add_nodes_from(range(n))
@@ -374,7 +392,15 @@ def analyse(
 
 
 @app.command(help="A sheet of drawings, seed 0 (docs/smallgraphs/drawings.png).")
-def pictures(size: int = 200) -> None:
+def pictures(
+    size: int = 200,
+    algos: Annotated[str, typer.Option(help="comma-separated layouts, one row each")] = (
+        "graphdraw,graphdraw_nodiscs,neato,sfdp,fcose,cose-bilkent"
+    ),
+    out: Annotated[str, typer.Option(help="file name in the output folder")] = "drawings.png",
+    folder: Annotated[str, typer.Option(help="output folder under docs/")] = "smallgraphs",
+    title: str = "Small graphs: graph-draw and the layouts diagram tools ship (seed 0)",
+) -> None:
     import numpy as np
     from PIL import Image, ImageDraw, ImageFont
 
@@ -391,24 +417,27 @@ def pictures(size: int = 200) -> None:
         rome[len(rome) // 2]["name"],
         rome[-1]["name"],
     ]
-    algos = ["graphdraw", "graphdraw_nodiscs", "neato", "sfdp", "fcose", "cose-bilkent"]
+    layouts_ = algos.split(",")
     work = []
     for name in graphs:
         n, edges = load_edges(name)
         work += [
-            {"id": f"{name}|{a}", "graph": name, "n": n, "edges": edges, "algo": a, "seed": 0} for a in algos
+            {"id": f"{name}|{a}", "graph": name, "n": n, "edges": edges, "algo": a, "seed": 0}
+            for a in layouts_
         ]
     results = layouts(work, 4)
     left, head, cap = 160, 40, 22
-    sheet = Image.new("RGB", (left + len(graphs) * (size + 8), head + len(algos) * (size + cap + 8)), "white")
+    sheet = Image.new(
+        "RGB", (left + len(graphs) * (size + 8), head + len(layouts_) * (size + cap + 8)), "white"
+    )
     draw = ImageDraw.Draw(sheet)
     draw.text(
         (10, 10),
-        "Small graphs: graph-draw and the layouts diagram tools ship (seed 0)",
+        title,
         fill="black",
         font=bold,
     )
-    for i, algo in enumerate(algos):
+    for i, algo in enumerate(layouts_):
         y0 = head + i * (size + cap + 8)
         draw.text((10, y0 + size // 2), algo, fill="#222", font=font)
         for j, job in enumerate(w for w in work if w["algo"] == algo):
@@ -423,12 +452,13 @@ def pictures(size: int = 200) -> None:
             for x, y in xy.tolist():
                 draw.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(200, 60, 40))
             draw.rectangle((x0, y0, x0 + size - 1, y0 + size - 1), outline="#ddd")
-            if i == len(algos) - 1:
+            if i == len(layouts_) - 1:
                 label = job["graph"].split("/")[1]
                 draw.text((x0 + 4, y0 + size + 3), f"{label} ({job['n']})", fill="#333", font=font)
-    OUT.mkdir(parents=True, exist_ok=True)
-    sheet.save(OUT / "drawings.png")
-    typer.echo(f"wrote {OUT / 'drawings.png'}")
+    path = ROOT / "docs" / folder / out
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+    typer.echo(f"wrote {path}")
 
 
 if __name__ == "__main__":
