@@ -8,8 +8,9 @@ pictures  drawings with and without leaf discs (docs/leafdiscs/discs.png).
 
     uv run python analysis/leafdiscs.py run --corpus study
     uv run python analysis/leafdiscs.py run --corpus anvaka
-    uv run python analysis/leafdiscs.py run --corpus anvaka --twins
-    uv run python analysis/leafdiscs.py run --corpus anvaka --hubs
+    uv run python analysis/leafdiscs.py run --corpus anvaka --study twins
+    uv run python analysis/leafdiscs.py run --corpus anvaka --study hubs
+    uv run python analysis/leafdiscs.py run --corpus anvaka --study longrange
     uv run python analysis/leafdiscs.py analyse
     uv run python analysis/leafdiscs.py pictures
 """
@@ -42,27 +43,47 @@ SETTINGS: dict[str, dict[str, Any]] = {
 TWINS: dict[str, dict[str, Any]] = {"discs": {}, "twins": {"twin_fans": True}}
 # Hub thinning (docs/leafdiscs/, "Thinning struts round hubs"): the current defaults and two thresholds.
 HUBS: dict[str, dict[str, Any]] = {"discs": {}, "hub128": {"hub_degree": 128}, "hub256": {"hub_degree": 256}}
+
+
+def _lr(weight: float, samples: int) -> dict[str, Any]:
+    return {"long_range_samples": samples, "long_range_weight": weight}
+
+
+# Leaf discs with long-range struts (docs/leafdiscs/, "With long-range struts"): the current defaults
+# plus the long-range settings of docs/longrange/, and that study's best setting without discs.
+LONGRANGE: dict[str, dict[str, Any]] = {
+    "discs": {},
+    "discs_lr4": _lr(4, 16),
+    "discs_s64_w16": _lr(16, 64),
+    "discs_s256_w64": _lr(64, 256),
+    "discs_cap1_s64_w16": {**CAP, **_lr(16, 64)},
+    "nodiscs_cap1_s64_w16": {"leaf_discs": False, **CAP, **_lr(16, 64)},
+}
+# --study name -> (settings, CSV prefix)
+STUDIES: dict[str, tuple[dict[str, dict[str, Any]], str, str]] = {
+    "main": (SETTINGS, "", "leaf discs"),
+    "twins": (TWINS, "twins_", "twin fans"),
+    "hubs": (HUBS, "hubs_", "hub thinning"),
+    "longrange": (LONGRANGE, "longrange_", "leaf discs with long-range struts"),
+}
 CORPORA = ("study", "anvaka")
 
 app = typer.Typer(add_completion=False, rich_markup_mode="rich", help=__doc__.split("\n\n")[0])
 
 
-@app.command(help="Every graph of a corpus with and without leaf discs (--twins: twin fans on and off), 2D.")
+@app.command(help="Every graph of a corpus under one study's settings, 2D (<prefix><corpus>.csv).")
 def run(
     corpus: Annotated[str, typer.Option(help="study or anvaka")] = "study",
-    twins: Annotated[
-        bool, typer.Option("--twins", help="Twin fans on and off instead (twins_<corpus>.csv).")
-    ] = False,
-    hubs: Annotated[
-        bool, typer.Option("--hubs", help="Hub thinning thresholds instead (hubs_<corpus>.csv).")
-    ] = False,
+    study: Annotated[str, typer.Option(help="main, twins, hubs or longrange")] = "main",
     seeds: Annotated[int, typer.Option("--seeds", min=1)] = 3,
     jobs: Annotated[int, typer.Option("-j", "--jobs", min=1)] = CPUS,
 ) -> None:
     if corpus not in CORPORA:
         raise typer.BadParameter(f"corpus must be one of {', '.join(CORPORA)}")
     names = anvaka_graphs() if corpus == "anvaka" else sampling3d.graphs()
-    settings, prefix = (HUBS, "hubs_") if hubs else (TWINS, "twins_") if twins else (SETTINGS, "")
+    if study not in STUDIES:
+        raise typer.BadParameter(f"study must be one of {', '.join(STUDIES)}")
+    settings, prefix, _ = STUDIES[study]
     runs = [sampling3d.Run(g, k, o, s) for g in names for k, o in settings.items() for s in range(seeds)]
     sampling3d.OUT = OUT  # execute() writes to sampling3d.OUT
     sampling3d.execute(runs, OUT / f"{prefix}{corpus}.csv", jobs)
@@ -79,7 +100,7 @@ def analyse() -> None:
         sampling3d.regret_table(m, list(SETTINGS), list(sampling3d.METRICS))
         for metric in ("crossings", "stress", "q_knn", "community", "seconds"):
             sampling3d.per_graph(m, list(SETTINGS), metric)
-    for prefix, title, settings in (("twins_", "twin fans", TWINS), ("hubs_", "hub thinning", HUBS)):
+    for settings, prefix, title in [STUDIES[k] for k in ("twins", "hubs", "longrange")]:
         for corpus in CORPORA:
             if not (OUT / f"{prefix}{corpus}.csv").exists():
                 continue

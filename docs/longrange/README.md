@@ -137,7 +137,7 @@ The gap to the default is wider here than on the study graphs. The corpus has ma
   - Erdos02: 1.1 M → 0.44 M
 - **Losses:** crossings rise on 15 graphs, among them fs_541_1 (19k → 36k), rajat14 and the small chains and rings (olm1000, G11, qh882).
 
-[Leaf discs](../leafdiscs/README.md), a later option, do better still on this corpus (balanced regret 1.04 against 1.46 for all struts, in a separate run). They do it by removing the leaf struts instead of sampling them.
+[Leaf discs](../leafdiscs/README.md), a later option, do better still on this corpus (balanced regret 1.04 against 1.46 for all struts, in a separate run). They do it by removing the leaf struts instead of sampling them. Long-range struts on top of leaf discs help further on most graphs (balanced regret 1.11 against 1.22 for discs alone) but still hurt meshes; see [`docs/leafdiscs/`](../leafdiscs/README.md).
 
 ## What this changes
 

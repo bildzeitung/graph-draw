@@ -147,11 +147,39 @@ The current defaults against thresholds 128 and 256, 3 seeds:
 
 Hub thinning is a speed option, off by default. Use `hub_degree = 256` when a graph has hubs of thousands of non-leaf neighbours and layout time matters more than crossings.
 
+## With long-range struts (Nov 28, 2026)
+
+The general study found cap sampling with long-range struts best on the anvaka corpus ([`docs/longrange/`](../longrange/README.md)). That run predates leaf discs. Here are the current defaults with the same long-range settings, and that study's best setting without discs, 3 seeds. Regret is against the best of these six per graph, so it is not comparable with the tables above.
+
+| Setting | anvaka crossings | anvaka balanced | study crossings | study community | study balanced | Time |
+|---|---:|---:|---:|---:|---:|---:|
+| leaf discs (default) | 1.30 | 1.22 | 1.37 | 2.11 | 1.22 | 1.00× |
+| + lr4 (16 samples, weight 4) | 1.12 | **1.11** | 1.32 | 1.90 | 1.20 | 1.53–1.62× |
+| + s64 w16 | **1.11** | 1.12 | **1.28** | 1.42 | 1.20 | 1.65–1.76× |
+| + s256 w64 | 1.21 | 1.15 | 1.31 | **1.02** | 1.23 | 2.01–2.25× |
+| + cap + s64 w16 | 1.22 | 1.15 | 1.32 | 1.07 | **1.19** | 1.36–1.56× |
+| cap + s64 w16, no discs (old best) | 1.45 | 1.46 | 1.55 | 1.07 | 1.35 | 1.49–1.91× |
+
+- **Leaf discs and long-range struts combine.** Every combination beats the old best by a wide margin. lr4 on top of discs is the best balanced setting on the anvaka corpus (1.11 against 1.22 for discs alone).
+- **Where lr4 helps:**
+  - On anvaka, crossings fall by more than 5% on 38 graphs: lshp1882 96 → 0, olm1000 183 → 49, 1138_bus −30%, CSphd −41%.
+  - On the study corpus, on 13: Sierpinski 3282 89 → 26 (undoing the leaf-disc regression), spider 11.0k → 5.6k, add32 −25%, LFR −18%.
+- **Where it hurts:**
+  - The same meshes as before: fe_ocean +21% crossings and 1.5× slower, crack 10 → 12, grid50_edges_removed_30 7 → 28, barth5 +12%, the 20³ cube +13%.
+  - Now also the trees that leaf discs had fixed: chess openings 96 → 206, random_tree 5 → 19, ba_tree 26 → 36. The repulsion pulls branches out of the rings that discs had placed.
+  - In all, 12 anvaka graphs and 6 study graphs get worse by more than 5%.
+- **Communities still need the strong setting.** Only s256 w64, or cap + s64 w16, separates them (community regret 1.02–1.07 against 2.11), at the cost of mesh stress.
+
+Long-range struts stay an option. They help most graphs, but lose on meshes and trees, which is the bar that kept them off by default in 4.5. The recipes are:
+- **Hub-heavy and irregular graphs:** add `long_range_samples = 16` and `long_range_weight = 4` to the defaults.
+- **Communities:** add `strut_sampling = "cap"` with 256 samples at weight 64.
+
 ## Open questions
 
 - **Twins between hubs:** tried as twin fans (below). They are crossing-free on clean twin structure but neutral across the corpora, so they stay an option.
 - **Room in crowded cores.** The half-distance cap is safe but conservative. The disc extras could instead be calibrated against the drawn edge length, so the smoothing itself makes room.
-- **With long-range struts.** The general study found cap sampling plus long-range struts best on the anvaka corpus ([`docs/longrange/`](../longrange/README.md)). Leaf discs and long-range struts have not been run together on the corpus. On ten leafy graphs at seed 0, long-range struts added little.
+- **With long-range struts:** run (above). They combine well but still lose on meshes and trees, so they stay an option.
+- **A mesh-safe repulsion.** Long-range struts help most graphs but hurt meshes and well-drawn trees. A rule for when to turn them on (2.2-style regime detection) would capture most of the gain.
 - **Made the default (Nov 28, 2026).** Leaf discs win clearly on both corpora and leave graphs with no leaves on any level alone, the bar that changed earlier defaults. Coarse levels can have leaves where the graph has none, so grids and a few meshes change slightly.
 
 ## Reproducing
@@ -160,10 +188,12 @@ Hub thinning is a speed option, off by default. Use `hub_degree = 256` when a gr
 uv run python samples/download_anvaka.py
 uv run python analysis/leafdiscs.py run --corpus anvaka -j 12   # anvaka.csv, about 20 minutes
 uv run python analysis/leafdiscs.py run --corpus study -j 12    # study.csv
-uv run python analysis/leafdiscs.py run --corpus anvaka --twins -j 12   # twins_anvaka.csv
-uv run python analysis/leafdiscs.py run --corpus study --twins -j 12    # twins_study.csv
-uv run python analysis/leafdiscs.py run --corpus anvaka --hubs -j 12    # hubs_anvaka.csv
-uv run python analysis/leafdiscs.py run --corpus study --hubs -j 12     # hubs_study.csv
+uv run python analysis/leafdiscs.py run --corpus anvaka --study twins -j 12   # twins_anvaka.csv
+uv run python analysis/leafdiscs.py run --corpus study --study twins -j 12    # twins_study.csv
+uv run python analysis/leafdiscs.py run --corpus anvaka --study hubs -j 12    # hubs_anvaka.csv
+uv run python analysis/leafdiscs.py run --corpus study --study hubs -j 12     # hubs_study.csv
+uv run python analysis/leafdiscs.py run --corpus anvaka --study longrange -j 12   # longrange_anvaka.csv, about 40 minutes
+uv run python analysis/leafdiscs.py run --corpus study --study longrange -j 12    # longrange_study.csv
 uv run python analysis/leafdiscs.py analyse
 uv run python analysis/leafdiscs.py pictures                    # discs.png
 ```
