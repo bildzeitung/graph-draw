@@ -1,0 +1,12 @@
+{
+  "name": "graph-draw-baselines",
+  "private": true,
+  "description": "Graphviz (WebAssembly) and Cytoscape.js layouts for analysis/smallgraphs.py",
+  "type": "module",
+  "dependencies": {
+    "@hpcc-js/wasm-graphviz": "1.6.1",
+    "cytoscape": "3.30.4",
+    "cytoscape-cose-bilkent": "4.1.0",
+    "cytoscape-fcose": "2.2.0"
+  }
+}

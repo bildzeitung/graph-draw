@@ -26,6 +26,8 @@ samples/svg/
 samples/.cache/
 samples/graphs/real_world/
 samples/graphs/anvaka/
+samples/graphs/small/
+analysis/baselines/node_modules/
 
 # other
 emails/

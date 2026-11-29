@@ -252,6 +252,15 @@ Every major tool has a documented way to add a layout algorithm, but they need f
 
 These hold for every target, so they belong in the core before any integration.
 
+**Small-graph test (Nov 28, 2026): no-go at the current defaults.** On 285 diagram-sized graphs (225 Rome graphs, 40 trees, 20 classic graphs), graph-draw was compared with Graphviz neato, fdp and sfdp, Cytoscape.js fcose, cose-bilkent and cose, and networkx FR and KK.
+- **Where it does well:** it draws few crossings (fewer than fcose on 76% of Rome graphs, fewer than neato on 64%) and has the best shape quality.
+- **Where it does badly:** it has the worst stress, the most uneven edge lengths and the most crowded vertices.
+- **Overall:** balanced regret 2.34, against 1.40 for fcose and 1.44 for neato. On trees, the mindmap case, it scores 3.63 against 1.27 for cose-bilkent.
+- **By size:** the gap is widest at 10–29 vertices. From about 70 vertices up, graph-draw with long-range struts is the best layout tested.
+- **Causes:** leaf rings shrink onto their hubs, nothing acts beyond two hops, and edge lengths vary 10–20×. No existing option fixes all three.
+
+A finest-level stress pass (4.3) is the likely fix, and porting (5.1) should wait for it. See [`docs/smallgraphs/`](smallgraphs/README.md).
+
 ## How we evaluate
 
 Every workstream reuses the same test bed, so its results compare directly with today's.
