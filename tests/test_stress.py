@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import networkx as nx
 import numpy as np
 import pytest
@@ -78,6 +80,11 @@ def test_refinement_works_in_3d() -> None:
 
 
 def test_negative_settings_are_rejected() -> None:
-    for bad in ({"stress_epochs": -1}, {"stress_eta_max": -1.0}, {"stress_max_vertices": -1}):
+    bads: list[dict[str, Any]] = [
+        {"stress_epochs": -1},
+        {"stress_eta_max": -1.0},
+        {"stress_max_vertices": -1},
+    ]
+    for bad in bads:
         with pytest.raises(ValueError):
             LayoutConfig(**bad).validate()

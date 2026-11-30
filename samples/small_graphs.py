@@ -87,7 +87,10 @@ def rome(rows: list[dict[str, object]]) -> None:
         members = {m.name: m for m in tar.getmembers() if m.name.endswith(".graphml")}
         by_band: dict[int, list[str]] = defaultdict(list)
         for name in sorted(members):
-            n = int(re.search(r"\.(\d+)\.graphml$", name).group(1))  # type: ignore[union-attr]
+            match = re.search(r"\.(\d+)\.graphml$", name)
+            if match is None:
+                continue
+            n = int(match.group(1))
             for i, (lo, hi) in enumerate(BANDS):
                 if lo <= n <= hi:
                     by_band[i].append(name)

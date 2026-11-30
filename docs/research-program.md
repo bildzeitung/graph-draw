@@ -275,6 +275,13 @@ A finest-level stress pass (4.3) is the likely fix, and porting (5.1) should wai
 
 So at diagram size the best layout tested is SGD on its own, and graph-draw's strengths (crossings and shape on trees, hubs and larger graphs) show from about 50 vertices up. Whether pillar 5 targets small diagrams with an SGD path, or large networks with graph-draw itself, is a decision for the author. See [`docs/stress/`](stress/README.md).
 
+**Sized vertices (Nov 29, 2026): sizes belong inside the layout.** The small-graph test was rerun with a box for every vertex (0.5 in tall, 0.7–2.0 in wide), given to every layout that takes sizes, and scored on crossings, the area needed for no overlaps, edges through boxes, and evenness of edge gaps.
+- **graph-draw as it is:** its drawings need 60× fcose's area (median 513 box areas, against 8.3), because leaves sit on their hubs. Diagram score 4.67 on the Rome graphs.
+- **With Graphviz's overlap removal (PRISM):** 2.22, level with neato (2.10) and sfdp (2.15). With long-range struts it draws fewer crossings than neato on 60% of graphs, but edge gaps are uneven, as for every layout run through PRISM.
+- **The leaders are size-aware in their forces:** fcose (1.76) and cose-bilkent (1.92; 1.10 on trees), with compact drawings and even edge gaps.
+
+So overlap removal after the layout would make graph-draw a peer of neato, not better. To match fcose, node sizes must enter the layout: rest lengths between box boundaries, leaf rings with a floor at the boxes' half-sizes, repulsion between nearby boxes, and coarse vertices that carry the area they stand for. This is also where the three small-graph causes point. See [`docs/sized/`](sized/README.md).
+
 ## How we evaluate
 
 Every workstream reuses the same test bed, so its results compare directly with today's.

@@ -217,7 +217,7 @@ def measure(item: tuple[dict[str, Any], dict[str, Any]]) -> dict[str, Any]:
     lengths = np.linalg.norm(pos[edges[:, 0]] - pos[edges[:, 1]], axis=1)
     mean = float(lengths.mean())
     row["edge_cv"] = round(float(lengths.std()) / mean, 5) if mean > 0 else math.inf
-    row["separation"] = round(float(pdist(pos).min()) / mean, 5) if mean > 0 else 0.0
+    row["separation"] = round(float(np.min(pdist(pos))) / mean, 5) if mean > 0 else 0.0
     return row
 
 
@@ -234,7 +234,7 @@ def run(
     unknown = set(chosen) - set(ALGOS)
     if unknown:
         raise typer.BadParameter(f"unknown layouts: {', '.join(sorted(unknown))}")
-    work = []
+    work: list[dict[str, Any]] = []
     for entry in graphs:
         n, edges = load_edges(entry["name"])
         for algo in chosen:
@@ -418,7 +418,7 @@ def pictures(
         rome[-1]["name"],
     ]
     layouts_ = algos.split(",")
-    work = []
+    work: list[dict[str, Any]] = []
     for name in graphs:
         n, edges = load_edges(name)
         work += [

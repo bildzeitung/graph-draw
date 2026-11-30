@@ -6,6 +6,10 @@
 //   algo   neato, fdp, sfdp        Graphviz, nodes as points, overlaps allowed, start=<seed>
 //          fcose, cose-bilkent,    Cytoscape.js headless, default options (what Mermaid and
 //          cose                    Cytoscape users get), Math.random replaced by a seeded PRNG
+//          prism                   Graphviz overlap removal (PRISM) on the given "pos" (points)
+//
+// With "boxes": [[w, h], ...] (inches), vertices are boxes of that size: Graphviz removes overlaps
+// with PRISM, and Cytoscape.js nodes get width and height in px at 72 px per inch (analysis/sized.py).
 //
 //   cd analysis/baselines && npm ci
 
@@ -33,12 +37,22 @@ function seeded(seed) {
 }
 
 function graphvizLayout(job) {
-  const lines = [`graph G { graph [start=${job.seed + 1}, overlap=true, splines=false];`];
-  lines.push('node [shape=point, width=0.05, label=""];');
-  for (let i = 0; i < job.n; i++) lines.push(`${i};`);
+  const prism = job.algo === "prism";
+  const sized = Boolean(job.boxes);
+  const lines = [`graph G { graph [start=${job.seed + 1}, overlap=${sized ? "prism" : "true"}, splines=false];`];
+  lines.push(sized ? 'node [shape=box, fixedsize=true, label=""];' : 'node [shape=point, width=0.05, label=""];');
+  for (let i = 0; i < job.n; i++) {
+    const attrs = [];
+    if (sized) attrs.push(`width=${job.boxes[i][0]}`, `height=${job.boxes[i][1]}`);
+    if (prism) attrs.push(`pos="${job.pos[i][0]},${job.pos[i][1]}"`);
+    lines.push(attrs.length ? `${i} [${attrs.join(", ")}];` : `${i};`);
+  }
   for (const [u, v] of job.edges) lines.push(`${u} -- ${v};`);
   lines.push("}");
-  const out = JSON.parse(graphviz.layout(lines.join("\n"), "json", job.algo));
+  // nop 1 (neato -n): keep the given positions, then remove overlaps
+  const out = JSON.parse(
+    graphviz.layout(lines.join("\n"), "json", prism ? "neato" : job.algo, prism ? { nop: 1 } : {}),
+  );
   const pos = new Array(job.n);
   for (const o of out.objects ?? []) {
     const [x, y] = o.pos.split(",").map(Number);
@@ -49,11 +63,16 @@ function graphvizLayout(job) {
 
 function cytoscapeLayout(job) {
   const elements = [];
-  for (let i = 0; i < job.n; i++) elements.push({ data: { id: `n${i}` } });
+  for (let i = 0; i < job.n; i++) {
+    const data = { id: `n${i}` };
+    if (job.boxes) [data.w, data.h] = job.boxes[i].map((x) => x * 72);
+    elements.push({ data });
+  }
   job.edges.forEach(([u, v], k) => elements.push({ data: { id: `e${k}`, source: `n${u}`, target: `n${v}` } }));
   Math.random = seeded(job.seed);
   try {
-    const cy = cytoscape({ headless: true, styleEnabled: true, elements });
+    const style = job.boxes ? [{ selector: "node", style: { width: "data(w)", height: "data(h)" } }] : [];
+    const cy = cytoscape({ headless: true, styleEnabled: true, elements, style });
     cy.layout({ name: job.algo, animate: false, randomize: true }).run();
     return Array.from({ length: job.n }, (_, i) => {
       const p = cy.getElementById(`n${i}`).position();
@@ -64,7 +83,7 @@ function cytoscapeLayout(job) {
   }
 }
 
-const GRAPHVIZ = new Set(["neato", "fdp", "sfdp"]);
+const GRAPHVIZ = new Set(["neato", "fdp", "sfdp", "prism"]);
 const CYTOSCAPE = new Set(["fcose", "cose-bilkent", "cose"]);
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
