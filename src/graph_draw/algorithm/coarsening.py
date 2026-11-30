@@ -24,6 +24,15 @@ from .graph_ops import orient
 STALL_RATIO = 0.75
 """A pruned level keeping more than this fraction of its vertices gets two-hop matching."""
 
+MATCHINGS = ("lightest", "shared", "jaccard", "lightest_shared", "lightest_jaccard")
+"""How a vertex picks its partner among its unmatched neighbours (research program 4.7.4):
+"lightest" (Walshaw, thesis §3.7): the neighbour of smallest weight. "shared": the
+neighbour with the most neighbours in common (the entry of A squared), then the lightest.
+"jaccard": the neighbour whose closed neighbourhood overlaps most with the vertex's own
+(|N[v] & N[u]| / |N[v] | N[u]|), then the lightest. Both keep pairs inside dense groups.
+"lightest_shared" / "lightest_jaccard": the lightest neighbours first, as Walshaw, then the
+most shared among them, so the hierarchy stays as balanced as Walshaw's."""
+
 
 @dataclass
 class Level:
@@ -55,11 +64,21 @@ def coarse_edges(mapped: np.ndarray) -> np.ndarray:
     return unique
 
 
-def coarsen(level: Level, rng: np.random.Generator, prune: bool = False) -> Level:
+def _overlap(adj: list[set[int]], v: int, u: int, matching: str) -> float:
+    """How much of their neighbourhoods ``v`` and ``u`` (adjacent) share, for ``matching``."""
+    shared = len(adj[v] & adj[u])
+    if matching.endswith("shared"):
+        return float(shared)
+    # Closed neighbourhoods: v and u are in both, as each is adjacent to the other.
+    return (shared + 2) / (len(adj[v]) + len(adj[u]) - shared)
+
+
+def coarsen(level: Level, rng: np.random.Generator, prune: bool = False, matching: str = "lightest") -> Level:
     """Collapse a maximal matching of ``level`` into a coarser graph.
 
     Vertices are visited in random order. Each unmatched vertex is matched with
-    its unmatched neighbour of smallest weight (ties broken randomly), and the
+    its unmatched neighbour of smallest weight (ties broken randomly), or of most
+    shared neighbourhood first (``matching``, see ``MATCHINGS``), and the
     pair is collapsed into a single coarse vertex. Unmatchable vertices are
     carried over unchanged.
 
@@ -82,6 +101,7 @@ def coarsen(level: Level, rng: np.random.Generator, prune: bool = False) -> Leve
         adj[i].append(j)
         adj[j].append(i)
 
+    sets = [set(a) for a in adj] if matching != "lightest" else []
     weights = level.weights
     coarse_of = np.full(n, -1, dtype=np.int64)
     coarse_weights: list[float] = []
@@ -110,6 +130,13 @@ def coarsen(level: Level, rng: np.random.Generator, prune: bool = False) -> Leve
         if leaves_of and level.hub_of is not None:
             candidates = [u for u in candidates if level.hub_of[u] < 0]
         w = weights[vm]
+        if candidates and sets:
+            if matching.startswith("lightest_"):  # weight first, overlap among the lightest
+                wmin = min(weights[u] for u in candidates)
+                candidates = [u for u in candidates if weights[u] == wmin]
+            scores = [_overlap(sets, vm, u, matching) for u in candidates]
+            best = max(scores)
+            candidates = [u for u, sc in zip(candidates, scores, strict=True) if sc == best]
         if candidates:
             wmin = min(weights[u] for u in candidates)
             lightest = [u for u in candidates if weights[u] == wmin]
@@ -167,15 +194,21 @@ def two_hop_pairs(
 
 
 def build_hierarchy(
-    n: int, edges: np.ndarray, coarsest_size: int, rng: np.random.Generator, prune: bool = False
+    n: int,
+    edges: np.ndarray,
+    coarsest_size: int,
+    rng: np.random.Generator,
+    prune: bool = False,
+    matching: str = "lightest",
 ) -> list[Level]:
     """Coarsen repeatedly until a graph has fewer than ``coarsest_size`` vertices.
 
-    Returns ``[G_1, ..., G_n]``, finest first. ``prune`` selects pruned coarsening.
+    Returns ``[G_1, ..., G_n]``, finest first. ``prune`` selects pruned coarsening,
+    ``matching`` how partners are chosen (``MATCHINGS``).
     """
     levels = [Level(n=n, edges=orient(edges), weights=np.ones(n, dtype=np.float64))]
     while levels[-1].n >= coarsest_size:
-        nxt = coarsen(levels[-1], rng, prune)
+        nxt = coarsen(levels[-1], rng, prune, matching)
         if nxt.n >= levels[-1].n:  # no progress possible (cannot happen when connected)
             levels[-1].coarse_of = None
             break

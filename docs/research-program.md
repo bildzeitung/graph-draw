@@ -33,11 +33,11 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Parked |
 | 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Done |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
-| 4.7 | Neighbourhoods and extra dimensions | Do more degrees of freedom, and coarsening that keeps neighbourhoods, give better layouts? | Read the article Dr. Benson suggested; add its comparison algorithms and corpus (its Tables 2 and 3); lay out in n > 3 dimensions and project; neighbourhood-aware matching from the adjacency matrix | M | In progress |
+| 4.7 | Neighbourhoods and extra dimensions | Do more degrees of freedom, and coarsening that keeps neighbourhoods, give better layouts? | Read the article Dr. Benson suggested; add its comparison algorithms and corpus (its Tables 2 and 3); lay out in n > 3 dimensions and project; neighbourhood-aware matching from the adjacency matrix | M | Done |
 | 4.7.1 | The tsNET corpus and metrics | Do our scores match the article's on its 20 graphs? | Import the graphs from the tsNET repository; normalised stress (its Table 2) and neighbourhood preservation ν (its Table 3); check neato and sfdp against the published columns | S | Done |
 | 4.7.2 | Comparison on the tsNET corpus | Where does graph-draw stand against tsNET, tsNET* and the article's seven layouts? | graph-draw presets, neato, sfdp and PivotMDS run here; the other columns quoted from the article | S | Done |
 | 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Done |
-| 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Not started |
+| 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Done |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
 | 5.2.1 | Even edge lengths | Can size-aware edges be as even as fcose's? | Finest-level options against the `diagram` preset's gap_cv (0.44 against fcose's 0.30) | S | Done |
@@ -269,6 +269,14 @@ So 4.7.4 has a concrete target: raise ν on clustered graphs without losing cros
 - **ν on the clustered graphs moves by at most 0.02**, so extra dimensions don't close the gap to tsNET. The multilevel scheme already gives parts of the graph room to move past each other. tsNET's lead comes from its objective, not its dimensions.
 
 Nothing changes in `src/`. See [`docs/dimensions/`](dimensions/README.md).
+
+**4.7.4 result (Nov 30, 2026): coarsening that keeps neighbourhoods together doesn't raise ν.** A new `matching` option picks each vertex's partner by shared neighbours (the entry of A², or the Jaccard overlap of closed neighbourhoods), either first or among the lightest neighbours:
+- **Overlap first lowers ν** (0.623 → 0.607–0.612 with long-range struts). It hurts meshes most (bcsstk09 0.94 → 0.75–0.80), because ignoring weight unbalances the hierarchy.
+- **Weight first, then overlap, is level with Walshaw's matching** (0.616–0.617).
+- **The clustered graphs hardly move under any variant:** block_2000, CA-GrQc and cage8 gain at most 0.01, against a gap of 0.14–0.33 to tsNET. That is although the matching does pair inside groups (on block_2000, pairs with a common neighbour rise from 62% to 81%).
+- **Strut length doesn't matter either:** strut factors 2–32 move ν by at most 0.01 on these graphs.
+
+So coarsening only sets where each level starts. The finest level's struts aim for even edge lengths, which spreads a dense group like a mesh. With 4.7.3, neither of 4.7's ideas closes the gap to tsNET. That would take a change to the finest level's objective (a neighbourhood term, as tsNET's kernel provides), which would be a new item. `matching` stays as an option, default `"lightest"`. See [`docs/neighbourhoods/`](neighbourhoods/README.md).
 
 ## Pillar 5: plugging the algorithm into diagram tools
 

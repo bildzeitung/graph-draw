@@ -292,7 +292,9 @@ def _layout_once(
     if n <= 1:
         return np.zeros((n, out_dims))
 
-    levels = build_hierarchy(n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned")
+    levels = build_hierarchy(
+        n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned", matching=cfg.matching
+    )
     edge_lengths = edge_strut_lengths(cfg, levels)
     halves: list[np.ndarray] | None = None
     if sizes is not None:

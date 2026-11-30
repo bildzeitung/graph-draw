@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 COARSENING_SCHEMES = ("walshaw", "pruned")
+MATCHINGS = ("lightest", "shared", "jaccard", "lightest_shared", "lightest_jaccard")
 INTERLEVEL_MODES = ("fixed", "vertices", "diameter", "excess")
 SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 LONG_RANGE_MODES = ("push", "spring")
@@ -51,6 +52,9 @@ class LayoutConfig:
     # Pruned is the default: it is identical on graphs without leaves, and keeps trees and
     # stars to a few levels, where omega**levels would otherwise overflow.
     coarsening: str = "pruned"
+    # Partner choice in the matching: "lightest" (Walshaw, thesis), or "shared" / "jaccard":
+    # the neighbour sharing the most neighbours, then the lightest (4.7.4, docs/neighbourhoods/).
+    matching: str = "lightest"
     # Neighbour-of-neighbour struts: "all" (thesis), or Benson's sparsifiers "cap" / "round_robin".
     strut_sampling: str = "all"
     # Sparsifiers keep about max(1, strut_alpha * degree) struts per vertex.
@@ -176,6 +180,8 @@ class LayoutConfig:
             raise ValueError("layout.interlevel_exponent must be > 0")
         if self.coarsening not in COARSENING_SCHEMES:
             raise ValueError(f"layout.coarsening must be one of {', '.join(COARSENING_SCHEMES)}")
+        if self.matching not in MATCHINGS:
+            raise ValueError(f"layout.matching must be one of {', '.join(MATCHINGS)}")
 
 
 PRESETS: dict[str, dict[str, Any]] = {
@@ -193,6 +199,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "interlevel_exponent": 1.0,
         "coarsest_size": 5,
         "coarsening": "walshaw",
+        "matching": "lightest",
         "strut_sampling": "all",
         "strut_alpha": 1.0,
         "tolerance": 0.0,
@@ -415,6 +422,7 @@ interlevel_mode = "excess" # raise omega on levels where pruning collapsed leave
 interlevel_exponent = 1.0  # excess: omega * (ratio/2)^exponent; vertices, diameter: ratio^exponent
 coarsest_size = 5          # stop coarsening below this many vertices
 coarsening = "pruned"      # collapse leaves into their neighbours first; or "walshaw" (thesis)
+matching = "lightest"      # partner: lightest neighbour (thesis); or "shared" / "jaccard"
 strut_sampling = "all"     # or "cap" / "round_robin": keep about strut_alpha x degree struts per vertex
 strut_alpha = 1.0
 tolerance = 0.0            # > 0: stop a level early once mean movement < tolerance x strut length

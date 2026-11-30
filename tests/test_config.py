@@ -42,6 +42,7 @@ def test_values_are_read_and_ints_become_floats(tmp_path):
         ("[render]\nfont_size = 0\n", "font_size"),
         ("[render]\nedge_width = -1\n", "edge_width"),
         ('[layout]\ncoarsening = "metis"\n', "coarsening must be one of"),
+        ('[layout]\nmatching = "heavy"\n', "matching must be one of"),
     ],
 )
 def test_invalid_configs_are_rejected(tmp_path, text, message):

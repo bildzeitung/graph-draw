@@ -177,3 +177,37 @@ def test_two_hop_matching_leaves_levels_that_do_not_stall_alone(monkeypatch):
         g = nx.convert_node_labels_to_integers(g)
         for seed in range(3):
             build_hierarchy(g.number_of_nodes(), _edges(g), 5, np.random.default_rng(seed), prune=True)
+
+
+def test_neighbourhood_matchings_pair_inside_dense_groups():
+    # Ten 6-cliques in a ring: shared-neighbour matchings pair across cliques far less often.
+    g = nx.connected_caveman_graph(10, 6)
+    edges = _edges(g)
+
+    def across(matching):
+        count = 0
+        for seed in range(20):
+            levels = build_hierarchy(60, edges, 5, np.random.default_rng(seed), matching=matching)
+            c = levels[0].coarse_of
+            assert c is not None
+            count += sum(1 for u, v in edges.tolist() if c[u] == c[v] and u // 6 != v // 6)
+        return count
+
+    lightest = across("lightest")
+    assert across("shared") < lightest / 3
+    assert across("jaccard") < lightest / 2
+
+
+def test_neighbourhood_matchings_keep_hierarchies_valid():
+    g = nx.convert_node_labels_to_integers(nx.les_miserables_graph())
+    for matching in ("shared", "jaccard", "lightest_shared", "lightest_jaccard"):
+        for prune in (False, True):
+            levels = build_hierarchy(
+                g.number_of_nodes(), _edges(g), 5, np.random.default_rng(0), prune, matching
+            )
+            assert levels[-1].n < 5
+            for fine, coarse in pairwise(levels):
+                assert coarse.weights.sum() == fine.weights.sum()
+                h = nx.Graph(coarse.edges.tolist())
+                h.add_nodes_from(range(coarse.n))
+                assert nx.is_connected(h)
