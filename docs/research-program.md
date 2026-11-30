@@ -33,7 +33,11 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Parked |
 | 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Done |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
-| 4.7 | Neighbourhoods and extra dimensions | Do more degrees of freedom, and coarsening that keeps neighbourhoods, give better layouts? | Read the article Dr. Benson suggested; add its comparison algorithms and corpus (its Tables 2 and 3); lay out in n > 3 dimensions and project; neighbourhood-aware matching from the adjacency matrix | M | Later (after 5.2) |
+| 4.7 | Neighbourhoods and extra dimensions | Do more degrees of freedom, and coarsening that keeps neighbourhoods, give better layouts? | Read the article Dr. Benson suggested; add its comparison algorithms and corpus (its Tables 2 and 3); lay out in n > 3 dimensions and project; neighbourhood-aware matching from the adjacency matrix | M | In progress |
+| 4.7.1 | The tsNET corpus and metrics | Do our scores match the article's on its 20 graphs? | Import the graphs from the tsNET repository; normalised stress (its Table 2) and neighbourhood preservation ν (its Table 3); check neato and sfdp against the published columns | S | Done |
+| 4.7.2 | Comparison on the tsNET corpus | Where does graph-draw stand against tsNET, tsNET* and the article's seven layouts? | graph-draw presets, neato, sfdp and PivotMDS run here; the other columns quoted from the article | S | Done |
+| 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Not started |
+| 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Not started |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
 | 5.2.1 | Even edge lengths | Can size-aware edges be as even as fcose's? | Finest-level options against the `diagram` preset's gap_cv (0.44 against fcose's 0.30) | S | Done |
@@ -242,13 +246,21 @@ Off by default. See [`docs/stress/`](stress/README.md).
 
 See [`docs/longrange/`](longrange/README.md).
 
-### 4.7 Neighbourhoods and extra dimensions (for later)
+### 4.7 Neighbourhoods and extra dimensions
 
-Dr. Maurice Benson suggested an article (Computer Graphics Forum, [PDF](https://pure.rug.nl/ws/portalfiles/portal/97545787/cgf.13187.pdf)) that is relevant in three ways. This waits until 5.2 is sorted.
+Dr. Maurice Benson suggested an article: Kruiger, Rauber, Martins, Kerren, Kobourov and Telea, *Graph Layouts by t-SNE*, Computer Graphics Forum 36(3), 2017 ([PDF](https://pure.rug.nl/ws/portalfiles/portal/97545787/cgf.13187.pdf)). It lays graphs out with tsNET, a t-SNE variant on shortest-path distances that keeps neighbourhoods rather than distances, and tsNET*, the same started from PivotMDS. Its 20 graphs (72–4,941 vertices) and the PivotMDS starts are in the [tsNET repository](https://github.com/HanKruiger/tsNET) (MIT licence). It is relevant in three ways. Started Nov 29, 2026, after 5.2, as sub-items 4.7.1–4.7.4.
 
 - **More comparisons.** Its Tables 2 and 3 compare further layout algorithms on another well-defined corpus. Adding both would widen 4.1 and 4.2.
-- **Extra dimensions.** Its higher-dimensional layout is, in a sense, the 2D-to-3D experiment (2.10) taken to n dimensions. Vertices get extra degrees of freedom to move past each other, then collapse down into better positions. 2.10 found that a 3D layout flattened to 2D was better on most graphs, so the question is whether n > 3 helps further, and how best to project down.
+- **Extra dimensions.** Its higher-dimensional layout is, in a sense, the 2D-to-3D experiment (2.10) taken to n dimensions. Vertices get extra degrees of freedom to move past each other, then collapse down into better positions. 2.10 found that 3D layouts score better as 3D drawings, but that a 3D start flattened to 2D does not improve 2D layouts: projecting overlays parts that sat apart in depth, and the 2D levels can't separate them again. So more dimensions need a gentler way down than a hard projection, such as shrinking the extra coordinates gradually.
 - **Neighbourhoods.** The article's focus on keeping neighbourhoods matches what coarsening does in part: a coarse vertex is a neighbourhood. To use the idea fully, coarsening needs better heuristics than Walshaw's matching (or pruning). One lead is to use the adjacency matrix (shared neighbours, or powers of A) to choose pairs or sets that keep more of each vertex's neighbourhood together.
+
+**4.7.1–4.7.2 result (Nov 30, 2026): graph-draw is second to tsNET on neighbourhoods and first on crossings.** On the article's 20 graphs, with its metrics reproduced exactly (stress to three decimals, ν to 0.002, on its own PivotMDS layouts):
+- **Neighbourhoods:** graph-draw with long-range struts has mean ν 0.623, ahead of all seven of the article's other layouts (SFDP 0.582, NEATO 0.554) and of neato and sfdp run here, but behind tsNET and tsNET* (0.669 and 0.673; tsNET* is better on 15 of 20 graphs, p = 0.04).
+- **Where tsNET leads:** clustered and collaboration graphs, for example CA-GrQc (0.15 against 0.48), cage8 and block_2000. graph-draw leads on regular meshes.
+- **Crossings:** graph-draw with long-range struts has the best mean rank, with fewer crossings than a numpy port of tsNET on 13 of 20 graphs (p = 0.01) and than neato on 17 (p = 0.0003). It is level with sfdp.
+- **Stress:** with the stress pass, graph-draw is best or tied on all 16 graphs up to 3,000 vertices, level with Graphviz 12's neato.
+
+So 4.7.4 has a concrete target: raise ν on clustered graphs without losing crossings. See [`docs/tsnet/`](tsnet/README.md).
 
 ## Pillar 5: plugging the algorithm into diagram tools
 

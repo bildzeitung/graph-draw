@@ -26,6 +26,7 @@ samples/svg/
 samples/.cache/
 samples/graphs/real_world/
 samples/graphs/anvaka/
+samples/graphs/tsnet/
 samples/graphs/small/
 analysis/baselines/node_modules/
 
