@@ -39,7 +39,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Done |
 | 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Done |
 | 4.8 | A neighbourhood term | Can a term in the finest level's objective that keeps 2-hop neighbourhoods close raise ν on clustered graphs without losing crossings? | Attraction within 2 hops (or a heavy-tailed kernel on graph distance) alongside the struts, on the tsNET benchmark against tsNET and graph-draw with long-range struts | M | Done (Nov 30, 2026): no. Trades mesh ν for clustered ν |
-| 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
+| 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Done (Nov 30, 2026): Rust; same scores, 18–180× faster |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
 | 5.2.1 | Even edge lengths | Can size-aware edges be as even as fcose's? | Finest-level options against the `diagram` preset's gap_cv (0.44 against fcose's 0.30) | S | Done |
 | 5.2.2 | Small diagrams | Can it match fcose and cose-bilkent at 10–29 vertices? | Size-dependent settings and restarts, scored on the small Rome bands | S | Done |
@@ -359,6 +359,8 @@ Each is scored with the sized-vertex study (`analysis/sized.py`) against the sam
 - **5.2.4:** `--label-boxes` and `--sizes` draw boxes from the command line.
 
 The updated `diagram` preset scores 1.50 overall, against 1.78 for fcose and 1.85 for cose-bilkent. It leads every Rome size band, and beats fcose on crossings on 80% of graphs. It still loses on edges through boxes and is slow in Python (about 4 s per graph, mostly 8 restarts). So a port (5.1) is now worth attempting. See [`docs/sized-followups/`](sized-followups/README.md).
+
+**Portable core (5.1, Nov 30, 2026): Rust, with the same scores as Python, 18–180× faster.** The diagram path (everything the `default`, `thesis`, `diagram` and `mindmap` presets use) is ported to Rust in [`rust/`](../rust/README.md). One crate builds a C library with a header, a WebAssembly module and a Python module. A seed gives the same layout bit for bit natively and in WebAssembly. Run against Python with the same settings on 285 diagram graphs with boxes and the 20 tsNET graphs, no score differs significantly (25 comparisons, all p ≥ 0.14, diagram scores within 1%). The `diagram` preset takes 53 ms per graph instead of 3.4 s. Long-range struts, the stress pass and the other research options are not ported and are refused. Next: plugins for Cytoscape.js, Mermaid, Graphviz and Typst, and disconnected and directed input. See [`docs/port/`](port/README.md).
 
 ## How we evaluate
 

@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "graph-draw-core"
+version = "0.1.0"
+description = "The Rust core of graph-draw (research program 5.1)"
+requires-python = ">=3.11"
+license = "MIT"
+
+[tool.maturin]
+features = ["python"]
+module-name = "graph_draw_core"
