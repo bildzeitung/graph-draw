@@ -19,7 +19,8 @@ int main(void) {
         return 1;
     }
     for (int v = 0; v < 5; v++) printf("%d %.4f %.4f\n", v, pos[2 * v], pos[2 * v + 1]);
-    code = gd_layout(3, edges, 1, NULL, NULL, pos, error, sizeof error);
-    printf("disconnected: code %d, %s\n", code, error);
+    const uint32_t loop[] = {0, 0};
+    code = gd_layout(2, loop, 1, NULL, NULL, pos, error, sizeof error);
+    printf("self-loop: code %d, %s\n", code, error);
     return 0;
 }

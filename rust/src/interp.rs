@@ -1,10 +1,9 @@
 //! Averaging interpolation between levels (thesis §3.8, `interpolation.py`).
 
-use std::collections::HashMap;
 use std::f64::consts::TAU;
 
 use crate::coarsen::{Level, NONE};
-use crate::geom::{Adj, P};
+use crate::geom::{Adj, FastMap, P};
 use crate::rng::Rng;
 
 /// Vertices closer than this fraction of the edge strut length count as coincident.
@@ -55,7 +54,7 @@ pub fn interpolate(fine: &Level, coarse_pos: &[P], edge_strut: f64, rng: &mut Rn
 
 /// Leaves grouped by hub, hubs in order of their first leaf.
 pub fn leaves_by_hub(hub_of: &[usize]) -> Vec<(usize, Vec<usize>)> {
-    let mut slot: HashMap<usize, usize> = HashMap::new();
+    let mut slot: FastMap<usize, usize> = FastMap::default();
     let mut out: Vec<(usize, Vec<usize>)> = Vec::new();
     for (leaf, &h) in hub_of.iter().enumerate() {
         if h != NONE {
@@ -132,7 +131,7 @@ fn separate_coincident(pos: &mut [P], edge_strut: f64, rng: &mut Rng) {
     let tol = SAME_POINT * edge_strut;
     let lo = pos.iter().fold([f64::INFINITY; 2], |m, p| [m[0].min(p[0]), m[1].min(p[1])]);
     let key = |p: &P| (((p[0] - lo[0]) / tol).round().to_bits(), ((p[1] - lo[1]) / tol).round().to_bits());
-    let mut count: HashMap<(u64, u64), usize> = HashMap::new();
+    let mut count: FastMap<(u64, u64), usize> = FastMap::default();
     for p in pos.iter() {
         *count.entry(key(p)).or_default() += 1;
     }

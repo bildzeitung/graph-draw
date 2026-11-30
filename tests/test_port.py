@@ -40,8 +40,17 @@ def test_unported_settings_are_refused():
     for name, value in (("long_range_samples", 16), ("stress_epochs", 30), ("neighbourhood_mode", "shared")):
         with pytest.raises(ValueError, match="not ported"):
             core.layout(3, edges, None, json.dumps({name: value}))
-    with pytest.raises(ValueError, match="connected"):
-        core.layout(3, [(0, 1)])
+    with pytest.raises(ValueError, match="self-loops"):
+        core.layout(2, [(0, 0)])
+
+
+def test_disconnected_graphs_are_packed():
+    """The reference refuses them; the port lays out each component and packs them apart."""
+    edges = [(0, 1), (1, 2), (2, 0), (3, 4)]
+    pos = np.array(core.layout(6, edges, [(1.0, 0.5)] * 6, json.dumps({"preset": "diagram"})))
+    assert np.isfinite(pos).all()
+    i, j = np.triu_indices(6, k=1)
+    assert ((np.abs(pos[i] - pos[j]) - 1.0 * np.array([1.0, 0.5])).max(axis=1) > 0).all()
 
 
 def test_boxes_are_kept_apart():

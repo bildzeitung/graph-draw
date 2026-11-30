@@ -11,9 +11,7 @@
 //! Neighbours already swept this iteration contribute their new positions, which is
 //! the lower-triangular solve the Python code does with SciPy.
 
-use std::collections::HashSet;
-
-use crate::geom::{Adj, COINCIDENT, P, centre, mean, norm, sub, unit};
+use crate::geom::{Adj, COINCIDENT, FastSet, P, centre, mean, norm, sub, unit};
 use crate::rng::Rng;
 use crate::sizes::{edge_conflicts, reach, touching};
 
@@ -85,8 +83,8 @@ pub fn smooth(mut pos: Vec<P>, edges: &[[usize; 2]], s: &Smooth, rng: &mut Rng) 
     let deg_h: Vec<f64> = (0..n).map(|v| (alpha + beta) * adj.degree(v) as f64 + gamma * nn_count[v] + 1.0).collect();
     let (gap, w_contact) = s.contact;
     let contacts = s.half.is_some() && w_contact > 0.0;
-    let edge_set: HashSet<[usize; 2]> =
-        if contacts { crate::geom::orient(edges).into_iter().collect() } else { HashSet::new() };
+    let edge_set: FastSet<[usize; 2]> =
+        if contacts { crate::geom::orient(edges).into_iter().collect() } else { FastSet::default() };
     let edge_extra = if s.edge_lengths.is_none() { s.extra } else { None };
     let mut b = vec![[0.0; 2]; n];
     let mut added = vec![0.0; n];

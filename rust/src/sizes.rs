@@ -1,9 +1,7 @@
 //! Vertex sizes: boxes instead of points (`sizes.py`, docs/sized/).
 
-use std::collections::HashSet;
-
 use crate::coarsen::Level;
-use crate::geom::{P, norm, pairs_within, sub};
+use crate::geom::{FastMap, FastSet, P, norm, pairs_within, sub};
 
 /// Half-extents of every vertex on every level, finest first, from the finest boxes `sizes`.
 /// A coarse vertex's box has the total area of the boxes it stands for, shaped like their summed extents.
@@ -76,7 +74,7 @@ pub fn core_gap(pos: &[P], core_edges: &[[usize; 2]], core: &[usize], half: &[P]
 }
 
 /// Pairs (i < j) of boxes less than `gap` apart along every axis, leaving out `exclude`.
-pub fn touching(pos: &[P], half: &[P], gap: f64, exclude: &HashSet<[usize; 2]>) -> Vec<[usize; 2]> {
+pub fn touching(pos: &[P], half: &[P], gap: f64, exclude: &FastSet<[usize; 2]>) -> Vec<[usize; 2]> {
     if pos.len() < 2 {
         return Vec::new();
     }
@@ -96,6 +94,16 @@ pub fn edge_conflicts(pos: &[P], half: &[P], edges: &[[usize; 2]], gap: f64) -> 
         return out;
     }
     let rmax = max_radius(half);
+    // A box can only conflict with an edge within rmax + gap of it: look in the grid cells
+    // round each edge's bounding box, in vertex order, so the result is that of a full scan.
+    let reach_out = rmax + gap;
+    let cell = if reach_out > 0.0 { 2.0 * reach_out } else { 1.0 };
+    let key = |x: f64, y: f64| ((x / cell).floor() as i64, (y / cell).floor() as i64);
+    let mut grid: FastMap<(i64, i64), Vec<usize>> = FastMap::default();
+    for (k, p) in pos.iter().enumerate() {
+        grid.entry(key(p[0], p[1])).or_default().push(k);
+    }
+    let mut near: Vec<usize> = Vec::new();
     for &[i, j] in edges {
         let (a, b) = (pos[i], pos[j]);
         let seg = sub(b, a);
@@ -103,7 +111,23 @@ pub fn edge_conflicts(pos: &[P], half: &[P], edges: &[[usize; 2]], gap: f64) -> 
         let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
         let r = 0.5 * length + rmax + gap;
         let l2 = (length * length).max(1e-300);
-        for (k, &p) in pos.iter().enumerate() {
+        let (x0, y0) = key(a[0].min(b[0]) - reach_out, a[1].min(b[1]) - reach_out);
+        let (x1, y1) = key(a[0].max(b[0]) + reach_out, a[1].max(b[1]) + reach_out);
+        near.clear();
+        if ((x1 - x0 + 1) as f64) * ((y1 - y0 + 1) as f64) > pos.len() as f64 {
+            near.extend(0..pos.len());
+        } else {
+            for cx in x0..=x1 {
+                for cy in y0..=y1 {
+                    if let Some(bucket) = grid.get(&(cx, cy)) {
+                        near.extend_from_slice(bucket);
+                    }
+                }
+            }
+            near.sort_unstable();
+        }
+        for &k in &near {
+            let p = pos[k];
             if k == i || k == j {
                 continue;
             }

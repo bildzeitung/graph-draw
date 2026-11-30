@@ -4,11 +4,47 @@
 //! once, no self-loops (`crate::check_graph` guarantees this for input graphs,
 //! and coarsening keeps it).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::rng::Rng;
 
 pub type P = [f64; 2];
+
+/// FxHash (as in rustc): much faster than the default SipHash for the small integer keys of the
+/// spatial grids and edge sets, which matters most in WebAssembly. Maps are only looked up, never
+/// iterated, so the hash doesn't affect results.
+#[derive(Default, Clone, Copy)]
+pub struct Fx(u64);
+
+impl Fx {
+    fn add(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl Hasher for Fx {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.add(b as u64);
+        }
+    }
+    fn write_u64(&mut self, i: u64) {
+        self.add(i);
+    }
+    fn write_i64(&mut self, i: i64) {
+        self.add(i as u64);
+    }
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+}
+
+pub type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<Fx>>;
+pub type FastSet<K> = HashSet<K, BuildHasherDefault<Fx>>;
 
 /// Points closer than this fraction of the relevant strut length count as coincident.
 pub const COINCIDENT: f64 = 1e-12;
@@ -129,7 +165,7 @@ pub fn pairs_within(pos: &[P], r: f64) -> Vec<[usize; 2]> {
     }
     let cell = if r > 0.0 { r } else { 1.0 };
     let key = |p: P| ((p[0] / cell).floor() as i64, (p[1] / cell).floor() as i64);
-    let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    let mut grid: FastMap<(i64, i64), Vec<usize>> = FastMap::default();
     for (i, &p) in pos.iter().enumerate() {
         grid.entry(key(p)).or_default().push(i);
     }

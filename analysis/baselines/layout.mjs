@@ -7,6 +7,8 @@
 //          fcose, cose-bilkent,    Cytoscape.js headless, default options (what Mermaid and
 //          cose                    Cytoscape users get), Math.random replaced by a seeded PRNG
 //          prism                   Graphviz overlap removal (PRISM) on the given "pos" (points)
+//          gd-cytoscape,           graph-draw's Cytoscape.js extension (js/cytoscape-graph-draw/), with
+//          gd-cytoscape-mindmap    the diagram or mindmap preset, 0.5 in between boxes, seed <seed>
 //
 // With "boxes": [[w, h], ...] (inches), vertices are boxes of that size: Graphviz removes overlaps
 // with PRISM, and Cytoscape.js nodes get width and height in px at 72 px per inch (analysis/sized.py).
@@ -18,9 +20,11 @@ import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";
 import coseBilkent from "cytoscape-cose-bilkent";
+import graphDraw from "cytoscape-graph-draw";
 
 cytoscape.use(fcose);
 cytoscape.use(coseBilkent);
+cytoscape.use(graphDraw);
 const graphviz = await Graphviz.load();
 const nativeRandom = Math.random;
 
@@ -73,7 +77,10 @@ function cytoscapeLayout(job) {
   try {
     const style = job.boxes ? [{ selector: "node", style: { width: "data(w)", height: "data(h)" } }] : [];
     const cy = cytoscape({ headless: true, styleEnabled: true, elements, style });
-    cy.layout({ name: job.algo, animate: false, randomize: true }).run();
+    const options = GRAPH_DRAW[job.algo]
+      ? { name: "graph-draw", preset: GRAPH_DRAW[job.algo], edgeGap: 0.5 * 72, seed: job.seed, animate: false }
+      : { name: job.algo, animate: false, randomize: true };
+    cy.layout(options).run();
     return Array.from({ length: job.n }, (_, i) => {
       const p = cy.getElementById(`n${i}`).position();
       return [p.x, p.y];
@@ -84,7 +91,8 @@ function cytoscapeLayout(job) {
 }
 
 const GRAPHVIZ = new Set(["neato", "fdp", "sfdp", "prism"]);
-const CYTOSCAPE = new Set(["fcose", "cose-bilkent", "cose"]);
+const GRAPH_DRAW = { "gd-cytoscape": "diagram", "gd-cytoscape-mindmap": "mindmap" };
+const CYTOSCAPE = new Set(["fcose", "cose-bilkent", "cose", ...Object.keys(GRAPH_DRAW)]);
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of rl) {

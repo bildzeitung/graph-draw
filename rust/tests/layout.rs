@@ -101,7 +101,6 @@ fn small_graphs() {
 fn bad_graphs_and_settings_are_refused() {
     let cfg = Config::default();
     assert!(matches!(layout(0, &[], None, &cfg), Err(Error::Graph(_))));
-    assert!(matches!(layout(3, &[[0, 1]], None, &cfg), Err(Error::Graph(_))));
     assert!(matches!(layout(2, &[[0, 0]], None, &cfg), Err(Error::Graph(_))));
     assert!(matches!(layout(2, &[[0, 1], [1, 0]], None, &cfg), Err(Error::Graph(_))));
     assert!(matches!(layout(2, &[[0, 2]], None, &cfg), Err(Error::Graph(_))));
@@ -120,4 +119,60 @@ fn presets_match_python() {
     assert_eq!((m.strut_factor, m.small_vertices, m.leaf_discs, m.even_rounds), (3.0, 0, true, 2));
     let t = Config::preset("thesis").unwrap();
     assert_eq!((t.coarsening.as_str(), t.centroid_factor, t.interlevel_scale), ("walshaw", 2.0, 1.0));
+}
+
+#[test]
+fn components_are_packed_apart() {
+    // Two grids, a path, a triangle and two isolated vertices.
+    let (n1, mut e) = grid(5, 4);
+    let (n2, e2) = grid(3, 3);
+    e.extend(e2.iter().map(|&[a, b]| [a + n1, b + n1]));
+    let base = n1 + n2;
+    e.extend([
+        [base, base + 1],
+        [base + 1, base + 2],
+        [base + 3, base + 4],
+        [base + 4, base + 5],
+        [base + 5, base + 3],
+    ]);
+    let n = base + 8;
+    let size = boxes(n);
+    for preset in ["diagram", "default"] {
+        let settings = format!(r#"{{"preset": "{preset}", "seed": 5}}"#);
+        let pos = layout_json(n, &e, Some(&size), &settings).unwrap();
+        assert_eq!(overlapping(&pos, &size), 0, "{preset}");
+        assert_eq!(pos, layout_json(n, &e, Some(&size), &settings).unwrap());
+        let parts = graph_draw_core::pack::components(n, &e);
+        assert_eq!(parts.len(), 6);
+        // Bounding boxes of different components don't meet.
+        let bb: Vec<[f64; 4]> = parts
+            .iter()
+            .map(|part| {
+                part.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, &v| {
+                    let (x, y, w, h) = (pos[v][0], pos[v][1], size[v][0] / 2.0, size[v][1] / 2.0);
+                    [b[0].min(x - w), b[1].min(y - h), b[2].max(x + w), b[3].max(y + h)]
+                })
+            })
+            .collect();
+        for a in 0..bb.len() {
+            for b in a + 1..bb.len() {
+                let apart =
+                    bb[a][2] <= bb[b][0] || bb[b][2] <= bb[a][0] || bb[a][3] <= bb[b][1] || bb[b][3] <= bb[a][1];
+                assert!(apart, "{preset}: components {a} and {b} overlap");
+            }
+        }
+    }
+    // Without boxes too.
+    let pos = layout_json(n, &e, None, r#"{"seed": 1}"#).unwrap();
+    assert!(pos.iter().flatten().all(|x| x.is_finite()));
+}
+
+#[test]
+fn a_connected_graph_is_laid_out_as_before() {
+    // Packing only applies to several components: one component goes straight through.
+    let (n, e) = grid(4, 4);
+    let cfg = Config::from_json(r#"{"seed": 9}"#).unwrap();
+    let direct =
+        graph_draw_core::multiscale::layout_connected(n, &e, &cfg, &mut graph_draw_core::rng::Rng::new(9), None);
+    assert_eq!(layout(n, &e, None, &cfg).unwrap(), direct.unwrap());
 }

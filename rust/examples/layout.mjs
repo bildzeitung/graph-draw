@@ -17,7 +17,7 @@ for (const preset of ["diagram", "mindmap", "default"]) {
   console.log(preset, JSON.stringify(Array.from(pos)));
 }
 try {
-  gd.layout(3, Uint32Array.from([0, 1]), undefined, "{}");
+  gd.layout(2, Uint32Array.from([0, 0]), undefined, "{}");
 } catch (e) {
   console.log("error:", e.message);
 }

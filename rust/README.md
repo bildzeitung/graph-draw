@@ -6,6 +6,8 @@ The layout algorithm of [graph-draw](../README.md), ported to Rust so one implem
 
 The diagram path: the elastic model and Gauss-Seidel smoothing (thesis §3.1–3.6), Walshaw and pruned coarsening with two-hop matching (§3.7), interpolation (§3.8), fixed and excess interlevel factors (§3.9), leaf discs, vertex sizes with contact struts, even edges, overlap removal, restarts and small-graph struts. So the `default`, `thesis`, `diagram` and `mindmap` presets all run.
 
+**Beyond the reference:** graphs of several components, which the Python package refuses, are accepted. Each component is laid out on its own, with a seed drawn from the given one, and the drawings are packed in rows, tallest first, two edge lengths apart (`pack`). A connected graph is laid out exactly as before.
+
 Not ported, and refused unless left at their defaults: `long_range_*`, `stress_epochs`, `neighbourhood_mode`, `twin_fans`, `hub_degree`, `strut_sampling` other than `"all"`, `matching` other than `"lightest"`, and the `vertices` and `diameter` interlevel modes. Layouts are 2D only.
 
 ## Determinism
@@ -68,5 +70,6 @@ uv pip install --reinstall rust/target/wheels/graph_draw_core-*.whl
 | `multiscale` | `algorithm/multiscale.py` |
 | `config` | `config.py` (`LayoutConfig`, presets) |
 | `geom` | `algorithm/graph_ops.py`, `metrics/crossings.py` (crossing count) |
+| `pack` | (none: the Python package refuses disconnected graphs) |
 | `rng` | NumPy's generator |
 | `ffi`, `python`, `wasm` | the bindings |

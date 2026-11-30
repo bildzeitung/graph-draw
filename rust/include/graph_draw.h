@@ -13,7 +13,8 @@
 extern "C" {
 #endif
 
-/* Lay out a simple, connected, undirected graph of n vertices.
+/* Lay out a simple, undirected graph of n vertices. Several components are laid out
+ * separately and packed in rows.
  *
  *   edges     2 * m vertex indices: i0, j0, i1, j1, ...
  *   sizes     NULL, or 2 * n box extents (width, height) in units of edge_strut_length;
@@ -24,7 +25,7 @@ extern "C" {
  *   error     NULL, or error_len bytes for a NUL-terminated message on failure
  *
  * Returns 0 on success; 1 for invalid or unported settings, 2 for an unsupported graph
- * (empty, out-of-range or duplicate edges, self-loops, disconnected), 3 for settings that
+ * (empty, out-of-range or duplicate edges, self-loops), 3 for settings that
  * can't be applied to this graph, 4 for null arguments. The same settings and seed give the
  * same layout on every platform.
  */

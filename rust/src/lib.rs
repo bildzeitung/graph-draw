@@ -20,6 +20,7 @@ pub mod ffi;
 pub mod geom;
 pub mod interp;
 pub mod multiscale;
+pub mod pack;
 pub mod rng;
 pub mod sizes;
 pub mod smooth;
@@ -54,13 +55,13 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Reject graphs the algorithm doesn't take: no vertices, edges out of range, self-loops,
-/// duplicate edges, or more than one component (as `graph_draw.graph.check_supported`).
+/// Reject graphs the algorithm doesn't take: no vertices, edges out of range, self-loops
+/// or duplicate edges. More than one component is allowed (see [`layout`]).
 pub fn check_graph(n: usize, edges: &[[usize; 2]]) -> Result<(), Error> {
     if n == 0 {
         return Err(Error::Graph("the graph has no vertices".into()));
     }
-    let mut seen = std::collections::HashSet::with_capacity(edges.len());
+    let mut seen = geom::FastSet::default();
     for &[a, b] in edges {
         if a >= n || b >= n {
             return Err(Error::Graph(format!("edge ({a}, {b}) names a vertex >= {n}")));
@@ -72,31 +73,18 @@ pub fn check_graph(n: usize, edges: &[[usize; 2]]) -> Result<(), Error> {
             return Err(Error::Graph(format!("duplicate edges are not supported; e.g. {a} -- {b}")));
         }
     }
-    let adj = geom::Adj::new(n, edges);
-    let mut reached = vec![false; n];
-    let mut stack = vec![0];
-    reached[0] = true;
-    let mut count = 1;
-    while let Some(v) = stack.pop() {
-        for &u in adj.of(v) {
-            if !reached[u] {
-                reached[u] = true;
-                count += 1;
-                stack.push(u);
-            }
-        }
-    }
-    if count < n {
-        return Err(Error::Graph("the graph must be connected".into()));
-    }
     Ok(())
 }
 
-/// Lay out a simple, connected, undirected graph of `n` vertices.
+/// Lay out a simple undirected graph of `n` vertices.
 ///
 /// `sizes`, if given, is each vertex's box (width, height) in units of
 /// `edge_strut_length`, and makes the layout size-aware. Returns each vertex's
 /// centre. The same settings and seed give the same layout on every platform.
+///
+/// A connected graph is laid out as by the Python reference. A graph of several
+/// components (which the reference refuses) has each laid out on its own, with a
+/// seed drawn from the given one, and the drawings packed in rows ([`pack`]).
 pub fn layout(n: usize, edges: &[[usize; 2]], sizes: Option<&[P]>, cfg: &Config) -> Result<Vec<P>, Error> {
     cfg.validate()?;
     check_graph(n, edges)?;
@@ -106,7 +94,16 @@ pub fn layout(n: usize, edges: &[[usize; 2]], sizes: Option<&[P]>, cfg: &Config)
         return Err(Error::Graph(format!("sizes must be {n} finite, non-negative (width, height) pairs")));
     }
     let mut rng = rng::Rng::new(cfg.seed.unwrap_or(0));
-    multiscale::layout_connected(n, edges, cfg, &mut rng, sizes)
+    let parts = pack::components(n, edges);
+    if parts.len() == 1 {
+        return multiscale::layout_connected(n, edges, cfg, &mut rng, sizes);
+    }
+    let mut drawings = Vec::with_capacity(parts.len());
+    for part in &parts {
+        let seed = rng.next_u64();
+        drawings.push(pack::layout_part(part, edges, sizes, cfg, seed)?);
+    }
+    Ok(pack::pack(n, &parts, &drawings, sizes, pack::GAP * cfg.edge_strut_length))
 }
 
 /// [`layout`] with settings as JSON.
