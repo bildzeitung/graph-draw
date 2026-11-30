@@ -41,7 +41,7 @@ In-group pairs is the share of collapsed pairs, over all levels, whose two verti
 
 ## What it means for 4.7
 
-With 4.7.3, both of 4.7's algorithmic ideas have been tested on the tsNET benchmark, and neither closes the gap to tsNET on clustered graphs. Neither extra dimensions nor different coarse levels change what the finest level optimises, and that is what decides neighbourhoods. A further step would change the finest level's objective, for example a neighbourhood term (attraction within 2 hops, as tsNET's kernel does in effect) alongside the struts. That would be a new item rather than part of 4.7.
+With 4.7.3, both of 4.7's algorithmic ideas have been tested on the tsNET benchmark, and neither closes the gap to tsNET on clustered graphs. Neither extra dimensions nor different coarse levels change what the finest level optimises, and that is what decides neighbourhoods. A further step would change the finest level's objective, for example a neighbourhood term (attraction within 2 hops, as tsNET's kernel does in effect) alongside the struts. That is now research item 4.8.
 
 ## Reproducing
 

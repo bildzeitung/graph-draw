@@ -38,6 +38,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.7.2 | Comparison on the tsNET corpus | Where does graph-draw stand against tsNET, tsNET* and the article's seven layouts? | graph-draw presets, neato, sfdp and PivotMDS run here; the other columns quoted from the article | S | Done |
 | 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Done |
 | 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Done |
+| 4.8 | A neighbourhood term | Can a term in the finest level's objective that keeps 2-hop neighbourhoods close raise ν on clustered graphs without losing crossings? | Attraction within 2 hops (or a heavy-tailed kernel on graph distance) alongside the struts, on the tsNET benchmark against tsNET and graph-draw with long-range struts | M | Not started |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
 | 5.2.1 | Even edge lengths | Can size-aware edges be as even as fcose's? | Finest-level options against the `diagram` preset's gap_cv (0.44 against fcose's 0.30) | S | Done |
@@ -276,7 +277,17 @@ Nothing changes in `src/`. See [`docs/dimensions/`](dimensions/README.md).
 - **The clustered graphs hardly move under any variant:** block_2000, CA-GrQc and cage8 gain at most 0.01, against a gap of 0.14–0.33 to tsNET. That is although the matching does pair inside groups (on block_2000, pairs with a common neighbour rise from 62% to 81%).
 - **Strut length doesn't matter either:** strut factors 2–32 move ν by at most 0.01 on these graphs.
 
-So coarsening only sets where each level starts. The finest level's struts aim for even edge lengths, which spreads a dense group like a mesh. With 4.7.3, neither of 4.7's ideas closes the gap to tsNET. That would take a change to the finest level's objective (a neighbourhood term, as tsNET's kernel provides), which would be a new item. `matching` stays as an option, default `"lightest"`. See [`docs/neighbourhoods/`](neighbourhoods/README.md).
+So coarsening only sets where each level starts. The finest level's struts aim for even edge lengths, which spreads a dense group like a mesh. With 4.7.3, neither of 4.7's ideas closes the gap to tsNET. That would take a change to the finest level's objective (a neighbourhood term, as tsNET's kernel provides): see [4.8](#48-a-neighbourhood-term). `matching` stays as an option, default `"lightest"`. See [`docs/neighbourhoods/`](neighbourhoods/README.md).
+
+### 4.8 A neighbourhood term
+
+4.7 left one lead. On the tsNET benchmark, graph-draw keeps neighbourhoods together less well than tsNET on clustered graphs: ν is 0.15 against 0.48 on CA-GrQc, 0.23 against 0.44 on cage8 and 0.24 against 0.37 on block_2000. Neither extra dimensions (4.7.3) nor coarsening that pairs vertices by shared neighbours (4.7.4) closed the gap. Neither did strut factors from 2 to 32. All three change the hierarchy or the start, but the finest level is still smoothed with struts that aim for even edge lengths, so a dense group is spread out like a mesh. tsNET keeps neighbourhoods because its objective rewards it: a heavy-tailed kernel on graph distance packs near vertices tightly and lets far ones drift apart.
+
+The question is whether a term in the finest level's objective can do the same without losing graph-draw's lead on crossings. Candidates:
+- **Attraction within 2 hops:** springs, shorter than the neighbour-of-neighbour struts, between vertices that share a neighbour, weighted by how much they share (A² or Jaccard). This pulls dense groups in on themselves.
+- **A t-SNE-style kernel on graph distance:** a sampled Student-t attraction to near vertices against the long-range struts' repulsion, as tsNET does, but only at the finest level, so the multilevel start stays.
+
+**Measure:** ν, crossings and stress on the tsNET benchmark ([`analysis/tsnet.py`](../analysis/tsnet.py)). Success would be ν on CA-GrQc, cage8 and block_2000 closer to tsNET's, with no loss on meshes and crossings no worse than graph-draw with long-range struts.
 
 ## Pillar 5: plugging the algorithm into diagram tools
 
