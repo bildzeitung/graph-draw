@@ -36,7 +36,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.7 | Neighbourhoods and extra dimensions | Do more degrees of freedom, and coarsening that keeps neighbourhoods, give better layouts? | Read the article Dr. Benson suggested; add its comparison algorithms and corpus (its Tables 2 and 3); lay out in n > 3 dimensions and project; neighbourhood-aware matching from the adjacency matrix | M | In progress |
 | 4.7.1 | The tsNET corpus and metrics | Do our scores match the article's on its 20 graphs? | Import the graphs from the tsNET repository; normalised stress (its Table 2) and neighbourhood preservation ν (its Table 3); check neato and sfdp against the published columns | S | Done |
 | 4.7.2 | Comparison on the tsNET corpus | Where does graph-draw stand against tsNET, tsNET* and the article's seven layouts? | graph-draw presets, neato, sfdp and PivotMDS run here; the other columns quoted from the article | S | Done |
-| 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Not started |
+| 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Done |
 | 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Not started |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
@@ -261,6 +261,14 @@ Dr. Maurice Benson suggested an article: Kruiger, Rauber, Martins, Kerren, Kobou
 - **Stress:** with the stress pass, graph-draw is best or tied on all 16 graphs up to 3,000 vertices, level with Graphviz 12's neato.
 
 So 4.7.4 has a concrete target: raise ν on clustered graphs without losing crossings. See [`docs/tsnet/`](tsnet/README.md).
+
+**4.7.3 result (Nov 30, 2026): extra dimensions don't give better 2D layouts.** On the same 20 graphs, layouts in 3–8 dimensions were brought down to 2D by a hard projection or by pressing the extra dimensions flat gradually (capping their spread after every smoothing iteration, with the cap falling to 0):
+- **A hard projection hurts**, as in 2.10, whatever the number of dimensions. With long-range struts it lowers ν on 15–17 of 20 graphs and raises crossings by 17–19%.
+- **A gradual collapse over every level only ties 2D** (ν 0.625 against 0.623, crossings ×0.98). Faster collapses are worse. 3, 4 and 8 dimensions give the same results.
+- **One exception:** EVA, a near-tree, has 12–31% fewer crossings, with every seed better.
+- **ν on the clustered graphs moves by at most 0.02**, so extra dimensions don't close the gap to tsNET. The multilevel scheme already gives parts of the graph room to move past each other. tsNET's lead comes from its objective, not its dimensions.
+
+Nothing changes in `src/`. See [`docs/dimensions/`](dimensions/README.md).
 
 ## Pillar 5: plugging the algorithm into diagram tools
 
