@@ -31,7 +31,10 @@ The HTML viewer is a single file with no external scripts, so it opens offline.
 |---|---|
 | `input` | GraphML file. The graph must be simple (no self-loops or duplicate edges), undirected and connected (thesis §1.1). Any other input is rejected with exit code 1 |
 | `-c, --config` | TOML config file. If you leave it out, the defaults are used |
-| `--preset NAME` | Starts `[layout]` from a preset: `default`, `thesis` for the thesis defaults, or `diagram` (for vertex sizes, [`docs/sized/`](docs/sized/README.md)). Overrides the config file's `preset` key |
+| `--preset NAME` | Starts `[layout]` from a preset: `default`, `thesis` for the thesis defaults, or `diagram` and `mindmap` for boxes ([`docs/sized-followups/`](docs/sized-followups/README.md)). Overrides the config file's `preset` key |
+| `--label-boxes` | Draws vertices as boxes sized to fit their labels, laid out so they never overlap. Implies `--preset diagram` unless a preset or config file is given. SVG, 2D only |
+| `--sizes W,H` | Draws vertices as boxes sized by two numeric GraphML node attributes, e.g. `--sizes width,height` |
+| `--gap N` | With boxes: the space between adjacent boxes, in the boxes' units (default: twice `render.font_size`) |
 | `-o, --output` | Output file, `.svg` or `.html`. The default is the input path with the format's suffix; `-` writes to stdout |
 | `-f, --format` | `svg`, or `html` for an interactive viewer: drag, zoom, hover for labels, and rotate in 3D. The default comes from the output suffix, else `svg` in 2D and `html` in 3D |
 | `-d, --dimensions` | `2` (default) or `3`. An SVG of a 3D layout shows its two widest principal axes, and crossing metrics are refused in 3D |
@@ -67,7 +70,13 @@ sizes = {v: (len(str(v)) + 4, 2) for v in g}  # width, height, in units of the g
 drawing = layout_graph(g, layout_preset("diagram", seed=1), sizes=sizes)
 ```
 
-Lengths are then measured between box borders, so adjacent boxes end up about `edge_strut_length` apart and no boxes overlap. On diagram-sized graphs this draws fewer crossings than fcose, neato and sfdp, at the same or smaller area ([`docs/sized/`](docs/sized/README.md)). Sizes are only available from Python for now, not from the command line.
+Lengths are then measured between box borders, so adjacent boxes end up about `edge_strut_length` apart and no boxes overlap ([`docs/sized/`](docs/sized/README.md), [`docs/sized-followups/`](docs/sized-followups/README.md)). Use the `mindmap` preset for trees. From the command line, `--label-boxes` sizes boxes to their labels, and `--sizes width,height` reads them from GraphML:
+
+```bash
+uv run graph-draw docs/sized-followups/architecture.graphml --label-boxes -o architecture.svg
+```
+
+![An architecture diagram drawn with --label-boxes](docs/sized-followups/architecture.svg)
 
 ## Configuration
 
@@ -104,6 +113,9 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `stress_max_vertices` | Graphs above this many vertices are not refined (all-pairs distances need n² memory) | 3000 | 3000 |
 | `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 | 1, 1, 1 |
 | `overlap_removal` | With vertex sizes: push apart any boxes still overlapping after the layout. See [`docs/sized/`](docs/sized/README.md) | true | true |
+| `even_edges`, `even_rounds` | With vertex sizes: after the finest level, rounds of this many iterations with each edge strut aimed at the median edge gap drawn, so short edges lengthen to match the rest. See [`docs/sized-followups/`](docs/sized-followups/README.md) | 0, 1 | 0, 1 |
+| `restarts`, `restart_max_vertices` | Lay out graphs of up to `restart_max_vertices` vertices `restarts` times from different random starts, keeping the one with the fewest crossings and least area (2D only) | 1, 100 | 1, 100 |
+| `small_vertices`, `small_strut_factor` | Graphs of at most `small_vertices` vertices use `small_strut_factor` as their strut factor; 0 turns it off | 0, 4 | 0, 4 |
 | `contact_gap`, `contact_weight` | With vertex sizes: boxes closer than `contact_gap` edge strut lengths that are not joined by an edge, and boxes that close to an edge not their own, get struts pushing them apart, with this weight (0 turns them off) | 2, 1 | 2, 1 |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random | random |
 

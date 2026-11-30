@@ -5,9 +5,12 @@ from __future__ import annotations
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
+import networkx as nx
+import numpy as np
 import typer
 from rich.console import Console
 from rich.markup import escape
@@ -16,7 +19,7 @@ from rich.table import Table
 from ._console import fail, progress_bar, stderr_console, stdout_console
 from .algorithm import LayoutError
 from .algorithm.multiscale import principal_projection
-from .config import DEFAULT_CONFIG_TOML, Config, load_config
+from .config import DEFAULT_CONFIG_TOML, Config, RenderConfig, load_config
 from .graph import LaidOutGraph, UnsupportedGraphError, layout_graph, load_graphml
 from .html import render_html
 from .metrics import MetricResult, available_metrics, evaluate, get_metric
@@ -95,8 +98,35 @@ def main(
         str | None,
         typer.Option(
             "--preset",
-            help="Start [layout] from a preset: 'default' or 'thesis' (the thesis defaults). "
-            "Overrides the config file's preset key.",
+            help="Start [layout] from a preset: 'default', 'thesis' (the thesis defaults), "
+            "'diagram' or 'mindmap' (for boxes). Overrides the config file's preset key.",
+        ),
+    ] = None,
+    sizes: Annotated[
+        str | None,
+        typer.Option(
+            "--sizes",
+            metavar="W,H",
+            help="Draw vertices as boxes, sized by these two numeric GraphML node attributes "
+            "(e.g. width,height), in the same units as --gap. Implies --preset diagram "
+            "unless a preset or config file is given.",
+        ),
+    ] = None,
+    label_boxes: Annotated[
+        bool,
+        typer.Option(
+            "--label-boxes",
+            help="Draw vertices as boxes sized to fit their labels at render.font_size (points). "
+            "Implies --preset diagram unless a preset or config file is given.",
+        ),
+    ] = False,
+    gap: Annotated[
+        float | None,
+        typer.Option(
+            "--gap",
+            min=0.0,
+            help="With boxes: the space between adjacent boxes, in box units "
+            "(default: 2 x render.font_size).",
         ),
     ] = None,
     seed: Annotated[
@@ -146,6 +176,21 @@ def main(
         fmt = "html" if dimensions == 3 else "svg"
     if fmt not in FORMATS:
         fail(PROG, f"--format must be one of {', '.join(FORMATS)}, not {fmt!r}", 2)
+    boxed = sizes is not None or label_boxes
+    if sizes is not None and label_boxes:
+        fail(PROG, "use --sizes or --label-boxes, not both", 2)
+    if boxed and dimensions != 2:
+        fail(PROG, "boxes (--sizes, --label-boxes) need a 2D layout", 2)
+    if boxed and fmt != "svg":
+        fail(PROG, "boxes (--sizes, --label-boxes) are drawn in SVG only", 2)
+    size_attrs: tuple[str, str] | None = None
+    if sizes is not None:
+        parts = [a.strip() for a in sizes.split(",")]
+        if len(parts) != 2 or not all(parts):
+            fail(PROG, f"--sizes takes two attribute names, e.g. width,height, not {sizes!r}", 2)
+        size_attrs = (parts[0], parts[1])
+    if boxed and preset is None and config is None:
+        preset = "diagram"
     try:
         cfg = load_config(config, preset)
     except (OSError, ValueError) as exc:
@@ -164,7 +209,10 @@ def main(
             err.print(f"[dim]{escape(msg)}[/]", soft_wrap=True)
 
     try:
-        results, text = _run(input, cfg, metric_names, err, note, dimensions, fmt)
+        if boxed:
+            cfg.render.labels = True  # boxes are drawn for their labels
+        boxes = Boxes(size_attrs, label_boxes, gap) if boxed else None
+        results, text = _run(input, cfg, metric_names, err, note, dimensions, fmt, boxes)
     except _Failure as f:
         # Reported only after the transient progress display has closed, so it can't erase the message.
         fail(PROG, f.message, f.code)
@@ -177,6 +225,38 @@ def main(
         note(f"wrote {out}")
     if results:
         err.print(metrics_table(results))
+
+
+@dataclass
+class Boxes:
+    """How to size vertex boxes: from two GraphML attributes, or from the labels."""
+
+    attributes: tuple[str, str] | None
+    from_labels: bool
+    gap: float | None
+
+    def sizes(self, g: nx.Graph, render: RenderConfig) -> np.ndarray:
+        """Box width and height per vertex, in node order, in box units (points for labels)."""
+        if self.attributes is not None:
+            out = []
+            for v in g.nodes:
+                try:
+                    out.append([float(g.nodes[v][a]) for a in self.attributes])
+                except KeyError as exc:
+                    raise _Failure(f"vertex {v!r} has no attribute {exc.args[0]!r} (--sizes)", 1) from exc
+                except (TypeError, ValueError) as exc:
+                    raise _Failure(f"vertex {v!r}: --sizes attributes must be numbers", 1) from exc
+            box = np.array(out, dtype=np.float64)
+            if (box < 0).any() or not np.isfinite(box).all():
+                raise _Failure("--sizes attributes must be finite and non-negative", 1)
+            return box
+        f = render.font_size
+        labels = [str(g.nodes[v].get(render.label_attribute, v)) for v in g.nodes]
+        # About 0.6 em per character in a sans-serif font, with an em of padding.
+        return np.array([[0.6 * f * len(t) + f, 2.0 * f] for t in labels], dtype=np.float64)
+
+    def spacing(self, render: RenderConfig) -> float:
+        return self.gap if self.gap is not None and self.gap > 0 else 2.0 * render.font_size
 
 
 class _Failure(Exception):
@@ -194,6 +274,7 @@ def _run(
     note: Callable[[str], None],
     dimensions: int = 2,
     fmt: str = "svg",
+    boxes: Boxes | None = None,
 ) -> tuple[dict[str, MetricResult], str]:
     """Read, lay out, measure and render under a progress display. Raises _Failure on bad input."""
     with progress_bar(err, counts=False) as bar:
@@ -212,6 +293,9 @@ def _run(
 
         stage("Laying out")
         t0 = time.perf_counter()
+        # Boxes are laid out in units of the gap between them (edge_strut_length), then scaled back.
+        unit = boxes.spacing(cfg.render) if boxes is not None else 1.0
+        box = boxes.sizes(g, cfg.render) / unit if boxes is not None else None
         try:
             drawing = layout_graph(
                 g,
@@ -220,9 +304,13 @@ def _run(
                 progress=note,
                 on_work=lambda done, total: bar.update(task, completed=done, total=total),
                 dimensions=dimensions,
+                sizes=box,
             )
         except (UnsupportedGraphError, LayoutError) as exc:
             raise _Failure(f"{input}: {exc}", 1) from exc
+        if box is not None:
+            drawing.positions = drawing.positions * unit
+            drawing.sizes = box * unit
         note(f"layout took {time.perf_counter() - t0:.2f}s")
 
         results: dict[str, MetricResult] = {}

@@ -131,3 +131,60 @@ def test_bad_sizes_are_rejected() -> None:
     for bad in bads:
         with pytest.raises(ValueError):
             LayoutConfig(**bad).validate()
+
+
+def test_even_edges_evens_out_gaps() -> None:
+    n, edges = _graph(nx.random_labeled_tree(30, seed=4))
+    sizes = _boxes(n)
+    base = layout_preset("diagram", seed=0, even_edges=0, restarts=1)
+    plain = layout_connected(n, edges, base, np.random.default_rng(0), sizes=sizes)
+    even = layout_connected(
+        n, edges, layout_preset("diagram", seed=0, restarts=1), np.random.default_rng(0), sizes=sizes
+    )
+    from graph_draw.algorithm.sizes import edge_gaps
+
+    def cv(pos: np.ndarray) -> float:
+        g = edge_gaps(pos, sizes / 2, edges)
+        return float(g.std() / g.mean())
+
+    assert cv(even) < cv(plain)
+    assert _overlapping_pairs(even, sizes) == 0
+
+
+def test_restarts_keep_the_best_start() -> None:
+    n, edges = _graph(nx.random_labeled_tree(20, seed=1))
+    sizes = _boxes(n)
+    one = layout_connected(
+        n, edges, layout_preset("diagram", seed=3, restarts=1), np.random.default_rng(3), sizes=sizes
+    )
+    many = layout_connected(
+        n, edges, layout_preset("diagram", seed=3, restarts=6), np.random.default_rng(3), sizes=sizes
+    )
+    assert one.shape == many.shape
+    again = layout_connected(
+        n, edges, layout_preset("diagram", seed=3, restarts=6), np.random.default_rng(3), sizes=sizes
+    )
+    np.testing.assert_array_equal(many, again)
+    assert _overlapping_pairs(many, sizes) == 0
+
+
+def test_mindmap_preset() -> None:
+    cfg = layout_preset("mindmap")
+    assert cfg.leaf_discs and cfg.strut_factor == 3.0 and cfg.small_vertices == 0
+    n, edges = _graph(nx.random_labeled_tree(25, seed=6))
+    sizes = _boxes(n)
+    pos = layout_connected(n, edges, layout_preset("mindmap", seed=0), np.random.default_rng(0), sizes=sizes)
+    assert _overlapping_pairs(pos, sizes) == 0
+
+
+def test_small_graphs_use_the_small_strut_factor() -> None:
+    n, edges = _graph(nx.cycle_graph(12))
+    sizes = _boxes(n)
+    a = layout_connected(
+        n, edges, layout_preset("diagram", seed=0, restarts=1), np.random.default_rng(0), sizes=sizes
+    )
+    b = layout_connected(
+        n, edges, layout_preset("diagram", seed=0, restarts=1, small_vertices=0, strut_factor=4.0),
+        np.random.default_rng(0), sizes=sizes,
+    )  # fmt: skip
+    np.testing.assert_array_equal(a, b)

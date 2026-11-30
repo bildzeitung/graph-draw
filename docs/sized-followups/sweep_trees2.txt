@@ -1,0 +1,19 @@
+40 graphs (tree, 0-1000 vertices, every 1), 3 seeds
+
+| layout | crossings | area | edge_node | gap_cv | balanced | median ms |
+|---|---:|---:|---:|---:|---:|---:|
+| discs_sf3 | 1.04 | 1.10 | 1.02 | 1.35 | 1.12 | 2021.1 |
+| discs_sf4_cg1 | 1.06 | 1.26 | 1.11 | 1.19 | 1.15 | 1959.6 |
+| discs_sf4_cg15 | 1.05 | 1.19 | 1.04 | 1.38 | 1.16 | 1836.1 |
+| discs_sf4 | 1.06 | 1.19 | 1.03 | 1.46 | 1.17 | 1915.2 |
+| cose-bilkent | 1.01 | 1.23 | 1.00 | 1.75 | 1.22 | 14.0 |
+| fcose | 1.52 | 1.29 | 1.20 | 2.00 | 1.47 | 15.4 |
+| neato | 1.22 | 1.51 | 1.67 | 5.20 | 2.00 | 7.3 |
+
+fcose                        median crossings 0.2, area 7.5, edges through boxes 0.0, gap_cv 0.23
+cose-bilkent                 median crossings 0.0, area 7.0, edges through boxes 0.0, gap_cv 0.19
+neato                        median crossings 0.0, area 7.9, edges through boxes 0.4, gap_cv 0.62
+discs_sf4                    median crossings 0.0, area 6.6, edges through boxes 0.0, gap_cv 0.16
+discs_sf4_cg1                median crossings 0.0, area 7.4, edges through boxes 0.0, gap_cv 0.14
+discs_sf3                    median crossings 0.0, area 6.1, edges through boxes 0.0, gap_cv 0.16
+discs_sf4_cg15               median crossings 0.0, area 6.8, edges through boxes 0.0, gap_cv 0.16

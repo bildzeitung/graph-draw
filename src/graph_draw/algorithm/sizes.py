@@ -55,6 +55,15 @@ def radii(half: np.ndarray) -> np.ndarray:
     return out
 
 
+def edge_gaps(pos: np.ndarray, half: np.ndarray, edges: np.ndarray) -> np.ndarray:
+    """The gap between the two boxes of every edge, along the edge."""
+    vec = pos[edges[:, 1]] - pos[edges[:, 0]]
+    length = np.linalg.norm(vec, axis=1)
+    unit = vec / np.maximum(length, 1e-300)[:, None]
+    out: np.ndarray = length - reach(half[edges[:, 0]], unit) - reach(half[edges[:, 1]], unit)
+    return out
+
+
 def core_gap(
     pos: np.ndarray, core_edges: np.ndarray, core: np.ndarray, half: np.ndarray, edge_len: float
 ) -> float:

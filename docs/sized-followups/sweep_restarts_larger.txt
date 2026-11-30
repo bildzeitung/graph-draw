@@ -1,0 +1,21 @@
+59 graphs (rome, 30-110 vertices, every 3), 2 seeds
+
+| layout | crossings | area | edge_node | gap_cv | balanced | median ms |
+|---|---:|---:|---:|---:|---:|---:|
+| r8 | 1.07 | 1.79 | 1.45 | 1.09 | 1.32 | 6351.9 |
+| r4 | 1.15 | 1.79 | 1.51 | 1.09 | 1.36 | 2645.4 |
+| r8_sf4 | 1.07 | 1.00 | 2.04 | 1.93 | 1.43 | 9280.0 |
+| diagram | 1.40 | 1.88 | 1.71 | 1.07 | 1.48 | 765.3 |
+| gdsized_diagram | 1.20 | 1.83 | 1.32 | 2.25 | 1.60 | 385.8 |
+| fcose | 1.48 | 2.22 | 1.44 | 1.47 | 1.62 | 67.0 |
+| cose-bilkent | 1.43 | 4.05 | 1.15 | 1.49 | 1.77 | 91.2 |
+| neato | 1.30 | 2.75 | 1.36 | 2.88 | 1.93 | 40.7 |
+
+fcose                        median crossings 41.6, area 9.5, edges through boxes 16.0, gap_cv 0.30
+cose-bilkent                 median crossings 37.0, area 15.7, edges through boxes 12.0, gap_cv 0.30
+neato                        median crossings 34.0, area 12.4, edges through boxes 14.2, gap_cv 0.55
+gdsized_diagram              median crossings 32.4, area 8.5, edges through boxes 13.6, gap_cv 0.44
+diagram                      median crossings 39.5, area 8.8, edges through boxes 19.0, gap_cv 0.21
+r8                           median crossings 31.0, area 8.1, edges through boxes 17.0, gap_cv 0.21
+r8_sf4                       median crossings 27.0, area 4.6, edges through boxes 23.0, gap_cv 0.38
+r4                           median crossings 31.0, area 8.1, edges through boxes 14.0, gap_cv 0.21

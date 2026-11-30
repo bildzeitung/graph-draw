@@ -10,6 +10,8 @@ The small-graph test ([`docs/smallgraphs/`](../smallgraphs/README.md)) and the s
    - It beats neato and sfdp on every score.
    - It is the best layout tested in every size band from 50 vertices up, and third on trees (1.47 with leaf discs, behind cose-bilkent's 1.10 and fcose's 1.33).
 
+**Follow-up (5.2.x):** even edges, restarts, a `mindmap` preset and command-line boxes make graph-draw the best diagram layout tested overall (1.50 against fcose's 1.78). See [`docs/sized-followups/`](../sized-followups/README.md).
+
 ![Drawings with boxes at the smallest overlap-free scale](drawings.png)
 
 Each drawing above is shown at the smallest scale at which no boxes overlap. That is why graph-draw's own boxes (top row) are specks: one leaf on its hub sets the scale for the whole drawing.

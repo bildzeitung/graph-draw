@@ -1,0 +1,27 @@
+50 graphs (rome, 10-29 vertices, every 1), 3 seeds
+
+| layout | crossings | area | edge_node | gap_cv | balanced | median ms |
+|---|---:|---:|---:|---:|---:|---:|
+| cose-bilkent | 1.29 | 1.24 | 1.18 | 1.69 | 1.34 | 18.9 |
+| it100 | 1.28 | 1.72 | 1.21 | 1.47 | 1.41 | 539.3 |
+| diagram | 1.31 | 1.74 | 1.20 | 1.45 | 1.41 | 311.6 |
+| cg1 | 1.22 | 1.90 | 1.39 | 1.24 | 1.41 | 293.2 |
+| sf4 | 1.43 | 1.19 | 1.37 | 1.72 | 1.42 | 316.7 |
+| fcose | 1.32 | 1.17 | 1.45 | 1.80 | 1.42 | 18.8 |
+| sf4_cg1 | 1.49 | 1.21 | 1.63 | 1.37 | 1.42 | 305.0 |
+| sf6 | 1.38 | 1.48 | 1.28 | 1.56 | 1.42 | 318.7 |
+| sf3 | 1.45 | 1.06 | 1.46 | 1.88 | 1.43 | 317.4 |
+| gdsized_diagram | 1.36 | 1.75 | 1.19 | 2.85 | 1.69 | 187.3 |
+| neato | 1.23 | 1.28 | 1.42 | 3.96 | 1.73 | 6.6 |
+
+fcose                        median crossings 1.1, area 5.1, edges through boxes 0.7, gap_cv 0.24
+cose-bilkent                 median crossings 1.0, area 5.0, edges through boxes 0.4, gap_cv 0.22
+neato                        median crossings 1.1, area 5.5, edges through boxes 0.6, gap_cv 0.52
+gdsized_diagram              median crossings 1.0, area 7.6, edges through boxes 0.3, gap_cv 0.37
+diagram                      median crossings 1.0, area 7.4, edges through boxes 0.3, gap_cv 0.19
+sf6                          median crossings 1.0, area 6.3, edges through boxes 0.3, gap_cv 0.21
+sf4                          median crossings 1.3, area 4.9, edges through boxes 0.3, gap_cv 0.25
+sf3                          median crossings 1.0, area 4.4, edges through boxes 0.5, gap_cv 0.25
+cg1                          median crossings 1.0, area 8.3, edges through boxes 0.7, gap_cv 0.17
+sf4_cg1                      median crossings 1.3, area 5.1, edges through boxes 0.5, gap_cv 0.20
+it100                        median crossings 1.0, area 7.3, edges through boxes 0.3, gap_cv 0.19

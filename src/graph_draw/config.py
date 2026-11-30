@@ -99,6 +99,19 @@ class LayoutConfig:
     # contact_weight (0 turns them off).
     contact_gap: float = 2.0
     contact_weight: float = 1.0
+    # With vertex sizes: after the finest level, this many more iterations with every edge strut set
+    # to the median edge gap drawn, which lengthens short edges to match the rest (5.2.1). 0: off.
+    even_edges: int = 0
+    # Rounds of that finishing phase: after the first, each edge's target is scaled by median / its gap.
+    even_rounds: int = 1
+    # Lay out graphs of at most restart_max_vertices vertices this many times from different random
+    # starts, keeping the one with the lowest (crossings + 1) x area (5.2.2). 1: once.
+    restarts: int = 1
+    restart_max_vertices: int = 100
+    # Graphs of at most small_vertices vertices use small_strut_factor as their strut factor (5.2.2).
+    # 0 turns this off.
+    small_vertices: int = 0
+    small_strut_factor: float = 4.0
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -123,6 +136,18 @@ class LayoutConfig:
             raise ValueError("layout.hub_struts must be >= 1")
         if self.long_range_samples < 0:
             raise ValueError("layout.long_range_samples must be >= 0")
+        if self.even_edges < 0:
+            raise ValueError("layout.even_edges must be >= 0")
+        if self.small_vertices < 0:
+            raise ValueError("layout.small_vertices must be >= 0")
+        if self.small_strut_factor <= 0:
+            raise ValueError("layout.small_strut_factor must be > 0")
+        if self.restarts < 1:
+            raise ValueError("layout.restarts must be >= 1")
+        if self.restart_max_vertices < 0:
+            raise ValueError("layout.restart_max_vertices must be >= 0")
+        if self.even_rounds < 1:
+            raise ValueError("layout.even_rounds must be >= 1")
         if self.stress_epochs < 0:
             raise ValueError("layout.stress_epochs must be >= 0")
         if self.stress_eta_max < 0:
@@ -189,27 +214,47 @@ PRESETS: dict[str, dict[str, Any]] = {
         "overlap_removal": True,
         "contact_gap": 2.0,
         "contact_weight": 1.0,
+        "even_edges": 0,
+        "even_rounds": 1,
+        "restarts": 1,
+        "restart_max_vertices": 100,
+        "small_vertices": 0,
+        "small_strut_factor": 4.0,
     },
-    # Diagrams with vertex sizes (docs/sized/): pass sizes in units of the gap wanted between
-    # adjacent boxes (or set edge_strut_length to that gap). Short neighbour-of-neighbour struts
-    # keep the drawing compact around its boxes, edge struts without elastics keep edge gaps even,
-    # and contact struts keep boxes off each other and off edges. Leaf discs off: they help trees
-    # (mindmaps) but cost crossings on general diagrams; turn them on for trees.
+    # Diagrams with vertex sizes (docs/sized/, docs/sized-followups/): pass sizes in units of the gap
+    # wanted between adjacent boxes (or set edge_strut_length to that gap). Short neighbour-of-neighbour
+    # struts keep the drawing compact around its boxes, strong edge struts without elastics and two
+    # even-edge rounds keep edge gaps even, and contact struts keep boxes off each other and off
+    # edges. Leaf discs off: they help trees (mindmaps) but cost crossings on general diagrams.
+    # Graphs of up to 100 vertices are laid out 8 times, keeping the best; up to 30 vertices use
+    # strut factor 4, which keeps small drawings compact.
     "diagram": {
         "strut_factor": 8.0,
         "elastic_weight": 0.0,
-        "edge_strut_weight": 2.0,
+        "edge_strut_weight": 4.0,
         "strut_weight": 0.5,
         "iterations": 50,
         "leaf_discs": False,
         "contact_gap": 2.0,
         "contact_weight": 1.0,
+        "even_edges": 20,
+        "even_rounds": 2,
+        "restarts": 8,
+        "restart_max_vertices": 100,
+        "small_vertices": 30,
+        "small_strut_factor": 4.0,
     },
 }
 
 
+# Trees with vertex sizes, e.g. mindmaps (docs/sized-followups/): the diagram preset with leaf discs,
+# which even out leaf edges, and short neighbour-of-neighbour struts at every size, which keep the
+# branches close.
+PRESETS["mindmap"] = {**PRESETS["diagram"], "leaf_discs": True, "strut_factor": 3.0, "small_vertices": 0}
+
+
 def layout_preset(name: str, **overrides: Any) -> LayoutConfig:
-    """A LayoutConfig from a named preset ("default", "thesis" or "diagram"), with overrides."""
+    """A LayoutConfig from a named preset (default, thesis, diagram, mindmap), with overrides."""
     if name not in PRESETS:
         raise ValueError(f"unknown preset {name!r}; choose from {', '.join(PRESETS)}")
     cfg = LayoutConfig(**{**PRESETS[name], **overrides})
@@ -238,6 +283,9 @@ class RenderConfig:
     font_size: float = 10.0
     font_family: str = "sans-serif"
     label_color: str = "#222222"
+    # Vertices with sizes (graph-draw --sizes or --label-boxes) are drawn as boxes in these colours.
+    box_fill: str = "#eef3fb"
+    box_stroke: str = "#1f77b4"
 
     def validate(self) -> None:
         _check_finite(self, "render")
@@ -401,4 +449,6 @@ label_attribute = "label"  # GraphML node attribute for labels (falls back to no
 font_size = 10.0
 font_family = "sans-serif"
 label_color = "#222222"
+box_fill = "#eef3fb"       # vertices with sizes (--sizes, --label-boxes) are drawn as boxes
+box_stroke = "#1f77b4"
 """

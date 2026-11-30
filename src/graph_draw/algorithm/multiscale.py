@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections.abc import Callable
 
@@ -24,7 +25,7 @@ from .leafdiscs import (
 )
 from .leafdiscs import edge_lengths as disc_edge_lengths
 from .longrange import LongRange
-from .sizes import core_gap, level_halves, separate
+from .sizes import core_gap, edge_gaps, level_halves, separate
 from .smoothing import smooth
 from .stress import refine as stress_refine
 from .struts import choose_struts
@@ -160,8 +161,10 @@ def _smooth_level(
     extra: np.ndarray | None = None,
     edge_lengths: np.ndarray | None = None,
     half: np.ndarray | None = None,
+    contact_len: float | None = None,
 ) -> np.ndarray:
-    """Choose the struts of one level and smooth it."""
+    """Choose the struts of one level and smooth it. Contact struts hold boxes ``contact_len``
+    apart (default: contact_gap edge strut lengths)."""
     struts = choose_struts(n, edges, cfg.strut_sampling, cfg.strut_alpha, rng, cfg.hub_degree, cfg.hub_struts)
     far = None
     if cfg.long_range_samples > 0 and n > 3:
@@ -190,7 +193,7 @@ def _smooth_level(
         extra=extra,
         edge_lengths=edge_lengths,
         half=half,
-        contact=(cfg.contact_gap * edge_len, cfg.contact_weight),
+        contact=(cfg.contact_gap * edge_len if contact_len is None else contact_len, cfg.contact_weight),
     )
 
 
@@ -209,6 +212,57 @@ def layout_connected(
     sizes: np.ndarray | None = None,
 ) -> np.ndarray:
     """Lay out a simple connected graph and return its ``(n, dimensions)`` vertex positions.
+
+    With ``cfg.restarts`` > 1 and at most ``cfg.restart_max_vertices`` vertices (2D only), the graph is laid
+    out that many times from different random starts, and the layout with the lowest
+    (crossings + 1) x area is kept, area being the bounding box of the boxes over their total area
+    (1 without ``sizes``). Small diagrams are cheap, and their layouts vary from start to start.
+    Graphs of at most ``cfg.small_vertices`` vertices use ``cfg.small_strut_factor`` as their
+    strut factor. Otherwise see ``_layout_once``.
+    """
+
+    if n <= cfg.small_vertices:
+        cfg = dataclasses.replace(cfg, strut_factor=cfg.small_strut_factor)
+
+    def once(r: np.random.Generator) -> np.ndarray:
+        return _layout_once(
+            n, edges, cfg, r, progress, on_work, schedule=schedule, observer=observer,
+            dimensions=dimensions, flatten_levels=flatten_levels, sizes=sizes,
+        )  # fmt: skip
+
+    if cfg.restarts <= 1 or n > cfg.restart_max_vertices or n < 3 or dimensions != 2 or flatten_levels:
+        return once(rng)
+    from ..metrics import count_crossings
+
+    best, best_score = None, math.inf
+    for seed in rng.integers(0, 2**63 - 1, size=cfg.restarts).tolist():
+        pos = once(np.random.default_rng(seed))
+        score = float(count_crossings(pos, edges) + 1)
+        if sizes is not None:
+            half = 0.5 * np.asarray(sizes, dtype=np.float64)
+            span = (pos + half).max(axis=0) - (pos - half).min(axis=0)
+            score *= float(np.prod(span) / max(float(np.prod(2 * half, axis=1).sum()), 1e-300))
+        if score < best_score:
+            best, best_score = pos, score
+    assert best is not None
+    return best
+
+
+def _layout_once(
+    n: int,
+    edges: np.ndarray,
+    cfg: LayoutConfig,
+    rng: np.random.Generator,
+    progress: ProgressFn | None = None,
+    on_work: WorkFn | None = None,
+    *,
+    schedule: IterationSchedule | None = None,
+    observer: IterationObserver | None = None,
+    dimensions: int = 2,
+    flatten_levels: int = 0,
+    sizes: np.ndarray | None = None,
+) -> np.ndarray:
+    """One layout of a simple connected graph: its ``(n, dimensions)`` vertex positions.
 
     ``dimensions`` = 3 gives a 3D layout (Benson, 2019): the model never uses
     the dimension except through vector lengths, so the cost is about the same.
@@ -319,6 +373,25 @@ def layout_connected(
         done += level.n
         if on_work:
             on_work(done, total)
+    if halves is not None and cfg.even_edges > 0:
+        # Even out edge gaps (5.2.1). Short edges (chains) sit at the bare gap while edges round
+        # busy vertices are stretched by the neighbour-of-neighbour struts. Smooth the finest level
+        # again in a few rounds, each edge strut aiming at the median gap drawn: an edge that came
+        # out short gets a longer target next round, one that came out long a shorter one.
+        base = float(edge_lengths[0])
+        nn0, c0 = cfg.strut_factor * base, cfg.centroid_factor * base
+        target: np.ndarray | None = None
+        for _ in range(cfg.even_rounds):
+            gaps = edge_gaps(pos, halves[0], edges)
+            median = max(base, float(np.median(gaps)))
+            if target is None:
+                target = np.full(len(edges), median)
+            else:
+                target = target * np.clip(median / np.maximum(gaps, 1e-3 * median), 0.5, 2.0)
+            pos = _smooth_level(
+                cfg, pos, n, edges, cfg.even_edges, median, nn0, c0, rng, None,
+                edge_lengths=target, half=halves[0], contact_len=cfg.contact_gap * base,
+            )  # fmt: skip
     if cfg.stress_epochs > 0:
         pos = stress_refine(
             pos, n, edges, cfg.stress_epochs, cfg.stress_eta_max, rng, cfg.stress_max_vertices

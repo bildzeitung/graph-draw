@@ -138,3 +138,58 @@ def test_unknown_preset_exits_2(petersen_graphml, invoke):
     result = invoke(app, petersen_graphml, "--preset", "fast")
     assert result.exit_code == 2
     assert "unknown preset" in result.stderr
+
+
+def _rects(path):
+    root = ET.parse(path).getroot()
+    ns = "{http://www.w3.org/2000/svg}"
+    return [r for r in root.iter(f"{ns}rect") if r.get("x") is not None]
+
+
+def _boxes_overlap(rects) -> int:
+    boxes = [tuple(float(r.get(k)) for k in ("x", "y", "width", "height")) for r in rects]
+    hits = 0
+    for a in range(len(boxes)):
+        for b in range(a + 1, len(boxes)):
+            (x1, y1, w1, h1), (x2, y2, w2, h2) = boxes[a], boxes[b]
+            if x1 < x2 + w2 and x2 < x1 + w1 and y1 < y2 + h2 and y2 < y1 + h1:
+                hits += 1
+    return hits
+
+
+def test_label_boxes_draw_one_box_per_vertex(tmp_path, invoke):
+    g = nx.Graph([("a", "b"), ("b", "c"), ("c", "d"), ("d", "b")])
+    nx.set_node_attributes(g, {"a": "short", "b": "a much longer label", "c": "mid label", "d": "x"}, "label")
+    src = tmp_path / "g.graphml"
+    nx.write_graphml(g, src)
+    out = tmp_path / "g.svg"
+    assert invoke(app, src, "--label-boxes", "--seed", 1, "-o", out).exit_code == 0
+    rects = _rects(out)
+    assert len(rects) == 4 and _boxes_overlap(rects) == 0
+    root = ET.parse(out).getroot()
+    labels = [t.text or "" for t in root.iter("{http://www.w3.org/2000/svg}text")]
+    assert sorted(labels) == sorted(["short", "a much longer label", "mid label", "x"])
+    widths = sorted(float(r.get("width")) for r in rects)
+    assert widths[-1] > 3 * widths[0]  # sized by label length
+
+
+def test_sizes_from_attributes(tmp_path, invoke):
+    g = nx.petersen_graph()
+    nx.set_node_attributes(g, {v: 40.0 + 10 * v for v in g}, "w")
+    nx.set_node_attributes(g, 20.0, "h")
+    src = tmp_path / "g.graphml"
+    nx.write_graphml(g, src)
+    out = tmp_path / "g.svg"
+    assert invoke(app, src, "--sizes", "w,h", "--gap", 15, "--seed", 2, "-o", out).exit_code == 0
+    rects = _rects(out)
+    assert len(rects) == 10 and _boxes_overlap(rects) == 0
+    assert sorted(round(float(r.get("width"))) for r in rects) == [40 + 10 * v for v in range(10)]
+
+
+def test_box_options_are_checked(petersen_graphml, invoke):
+    assert invoke(app, petersen_graphml, "--sizes", "w").exit_code == 2
+    assert invoke(app, petersen_graphml, "--sizes", "w,h", "--label-boxes").exit_code == 2
+    assert invoke(app, petersen_graphml, "--label-boxes", "-d", 3).exit_code == 2
+    assert invoke(app, petersen_graphml, "--label-boxes", "-f", "html").exit_code == 2
+    missing = invoke(app, petersen_graphml, "--sizes", "w,h")
+    assert missing.exit_code == 1 and "no attribute" in missing.stderr

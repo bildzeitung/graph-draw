@@ -85,9 +85,16 @@ GD_SIZED: dict[str, dict[str, Any]] = {
     "gdsized_sf8_nodiscs": {**_SIZED, "strut_factor": 8.0, "leaf_discs": False},
     "gdsized_sf8_nodiscs_c1": {**_SIZED, "strut_factor": 8.0, "leaf_discs": False, "contact_weight": 1.0},
     "gdsized_sf8_lr16": {**_SIZED, "strut_factor": 8.0, "long_range_samples": 16, "long_range_weight": 4.0},
-    # The "diagram" preset, and with leaf discs (for trees)
-    "gdsized_diagram": {"preset": "diagram", "edge_strut_length": GAP_L},
-    "gdsized_diagram_discs": {"preset": "diagram", "edge_strut_length": GAP_L, "leaf_discs": True},
+    # The first "diagram" preset (docs/sized/), and with leaf discs (for trees)
+    "gdsized_diagram": {
+        "preset": "diagram",
+        "edge_strut_length": GAP_L,
+        **(_FIRST := {"edge_strut_weight": 2.0, "even_edges": 0, "restarts": 1, "small_vertices": 0}),
+    },
+    "gdsized_diagram_discs": {"preset": "diagram", "edge_strut_length": GAP_L, "leaf_discs": True, **_FIRST},
+    # The presets after sub-program 5.2.x (docs/sized-followups/): even edges, restarts, small graphs
+    "gd_diagram": {"preset": "diagram", "edge_strut_length": GAP_L},
+    "gd_mindmap": {"preset": "mindmap", "edge_strut_length": GAP_L},
 }
 ALGOS = (*SIZE_AWARE, *GD_SIZED, *POINT_RUNS, *BLIND, *(f"{a}+prism" for a in PRISMED))
 # metric -> (higher is better, is a count)
@@ -238,7 +245,7 @@ def _sized_layout(job: dict[str, Any]) -> dict[str, Any]:
 
     n, edges = job["n"], np.array(job["edges"], dtype=np.int64).reshape(-1, 2)
     t0 = time.perf_counter()
-    options = dict(GD_SIZED[job["algo"]])
+    options = dict(job.get("options") or GD_SIZED[job["algo"]])
     cfg = layout_preset(options.pop("preset", "default"), seed=job["seed"], **options)
     pos = layout_connected(n, edges, cfg, np.random.default_rng(job["seed"]), sizes=np.array(job["boxes"]))
     return {"id": job["id"], "pos": pos.tolist(), "seconds": time.perf_counter() - t0}
@@ -368,11 +375,16 @@ def _ratio(value: float, best: float, metric: str) -> float:
     return (value + 1e-3) / (best + 1e-3)
 
 
-def regret(means: dict[str, dict[str, dict[str, float]]], graphs: list[str], metrics: list[str]) -> None:
+def regret(
+    means: dict[str, dict[str, dict[str, float]]],
+    graphs: list[str],
+    metrics: list[str],
+    algos: list[str] | None = None,
+) -> None:
     typer.echo("| layout | " + " | ".join([*metrics, "balanced", "median ms"]) + " |")
     typer.echo("|---|" + "---:|" * (len(metrics) + 2))
     rows = []
-    for algo in ALGOS:
+    for algo in algos or ALGOS:
         logs: dict[str, list[float]] = defaultdict(list)
         times = []
         for g in graphs:
@@ -467,12 +479,71 @@ def analyse(
         ("gdsized_diagram", "sfdp"),
         ("gdsized_diagram", "graphdraw+prism"),
         ("gdsized_diagram_discs", "gdsized_diagram"),
+        ("gd_diagram", "fcose"),
+        ("gd_diagram", "cose-bilkent"),
+        ("gd_diagram", "neato"),
+        ("gd_diagram", "gdsized_diagram"),
     ):
         if all(a in keep for a in (me, other)):
             paired(means, rome, me, other)
 
 
 # ---------------------------------------------------------------- pictures
+
+
+@app.command(help="Candidate graph-draw settings on part of the corpus, against the stored baselines.")
+def sweep(
+    settings: Annotated[str, typer.Option(help="JSON {name: {preset?, option: value}} or @file.json")],
+    group: Annotated[str, typer.Option(help="rome, tree, classic or all")] = "all",
+    vertices: Annotated[str, typer.Option(help="vertex range lo-hi")] = "0-1000",
+    every: Annotated[int, typer.Option(help="every k-th graph of the selection")] = 1,
+    seeds: Annotated[int, typer.Option("--seeds", min=1)] = 2,
+    against: Annotated[str, typer.Option(help="stored layouts to rank against")] = (
+        "fcose,cose-bilkent,neato,gdsized_diagram,gdsized_diagram_discs"
+    ),
+    jobs: Annotated[int, typer.Option("-j", "--jobs", min=1)] = min(12, CPUS),
+) -> None:
+    import json
+
+    raw = Path(settings[1:]).read_text() if settings.startswith("@") else settings
+    candidates: dict[str, dict[str, Any]] = json.loads(raw)
+    lo, hi = (int(x) for x in vertices.split("-"))
+    chosen = [
+        g for g in sg.corpus()
+        if (group == "all" or g["group"] == group) and lo <= int(g["vertices"]) <= hi
+    ][::every]  # fmt: skip
+    work: list[dict[str, Any]] = []
+    for entry in chosen:
+        n, edges = sg.load_edges(entry["name"])
+        size = boxes(entry["name"], n).round(3).tolist()
+        for name, options in candidates.items():
+            opts = {"edge_strut_length": GAP_L, **options}
+            for seed in range(seeds):
+                work.append({"id": f"{entry['name']}|{name}|{seed}", "graph": entry["name"], "n": n,
+                             "edges": edges, "algo": name, "seed": seed, "boxes": size,
+                             "options": opts})  # fmt: skip
+    results = {r["id"]: r for r in run_sized(work, jobs)}
+    with ProcessPoolExecutor(jobs, mp_context=get_context("spawn")) as pool:
+        rows = list(pool.map(measure, [(j, results[j["id"]]) for j in work], chunksize=16))
+    base = against.split(",")
+    means, _ = _means(set(base))
+    names = {g["name"] for g in chosen}
+    means = defaultdict(dict, {g: v for g, v in means.items() if g in names})
+    per: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        if "error" not in r:
+            per[r["graph"], r["algo"]].append(r)
+    for (g, algo), rs in per.items():
+        means[g][algo] = {m: statistics.fmean(float(r[m]) for r in rs) for m in [*METRICS, "seconds"]}
+    graphs = [g for g in names if all(a in means[g] for a in [*base, *candidates])]
+    typer.echo(f"{len(graphs)} graphs ({group}, {lo}-{hi} vertices, every {every}), {seeds} seeds\n")
+    regret(means, graphs, DIAGRAM, [*base, *candidates])
+    typer.echo("")
+    for algo in [*base, *candidates]:
+        vals = [means[g][algo] for g in graphs]
+        med = {m: statistics.median(v[m] for v in vals) for m in DIAGRAM}
+        typer.echo(f"{algo:28s} median crossings {med['crossings']:.1f}, area {med['area']:.1f}, "
+                   f"edges through boxes {med['edge_node']:.1f}, gap_cv {med['gap_cv']:.2f}")  # fmt: skip
 
 
 @app.command(help="Drawings with their boxes at the smallest overlap-free scale, seed 0.")

@@ -33,8 +33,13 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.4 | Bounded forces | Does a bounded, t-distribution-style force fix the constant centroid push? | Swap the centroid push for a bounded one; run with 2.4 | S | Parked |
 | 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Done |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
+| 4.7 | Neighbourhoods and extra dimensions | Do more degrees of freedom, and coarsening that keeps neighbourhoods, give better layouts? | Read the article Dr. Benson suggested; add its comparison algorithms and corpus (its Tables 2 and 3); lay out in n > 3 dimensions and project; neighbourhood-aware matching from the adjacency matrix | M | Later (after 5.2) |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
+| 5.2.1 | Even edge lengths | Can size-aware edges be as even as fcose's? | Finest-level options against the `diagram` preset's gap_cv (0.44 against fcose's 0.30) | S | Done |
+| 5.2.2 | Small diagrams | Can it match fcose and cose-bilkent at 10–29 vertices? | Size-dependent settings and restarts, scored on the small Rome bands | S | Done |
+| 5.2.3 | Mindmap preset | Can a tree preset close the gap to cose-bilkent? | Sweep tree settings (leaf discs, strut factor, ring spacing) on the 40 trees | S | Done |
+| 5.2.4 | Sizes from the command line | Can CLI users draw boxes? | Read box sizes from GraphML attributes; draw boxes in SVG | S | Done |
 | 5.3 | Mermaid and Cytoscape.js | Does it beat fcose and cose-bilkent on architecture diagrams and mindmaps? | A Cytoscape.js extension and a Mermaid layout loader over the WASM core; compare on example diagrams | M | Not started |
 | 5.4 | Typst plugin | Can a Typst package lay out graphs natively? | WASM plugin returning coordinates, drawn with CeTZ or Fletcher | M | Not started |
 | 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
@@ -237,6 +242,14 @@ Off by default. See [`docs/stress/`](stress/README.md).
 
 See [`docs/longrange/`](longrange/README.md).
 
+### 4.7 Neighbourhoods and extra dimensions (for later)
+
+Dr. Maurice Benson suggested an article (Computer Graphics Forum, [PDF](https://pure.rug.nl/ws/portalfiles/portal/97545787/cgf.13187.pdf)) that is relevant in three ways. This waits until 5.2 is sorted.
+
+- **More comparisons.** Its Tables 2 and 3 compare further layout algorithms on another well-defined corpus. Adding both would widen 4.1 and 4.2.
+- **Extra dimensions.** Its higher-dimensional layout is, in a sense, the 2D-to-3D experiment (2.10) taken to n dimensions. Vertices get extra degrees of freedom to move past each other, then collapse down into better positions. 2.10 found that a 3D layout flattened to 2D was better on most graphs, so the question is whether n > 3 helps further, and how best to project down.
+- **Neighbourhoods.** The article's focus on keeping neighbourhoods matches what coarsening does in part: a coarse vertex is a neighbourhood. To use the idea fully, coarsening needs better heuristics than Walshaw's matching (or pruning). One lead is to use the adjacency matrix (shared neighbours, or powers of A) to choose pairs or sets that keep more of each vertex's neighbourhood together.
+
 ## Pillar 5: plugging the algorithm into diagram tools
 
 Every major tool has a documented way to add a layout algorithm, but they need four different runtimes: JavaScript, WebAssembly, Lua and native C. A single core implementation that compiles to WebAssembly and to a C library would reach all of them, with the Python package kept as the reference and test oracle.
@@ -289,6 +302,22 @@ So overlap removal after the layout would make graph-draw a peer of neato, not b
 - **Trees:** 1.47 with leaf discs, behind cose-bilkent (1.10) and fcose (1.33).
 
 So per platform: a Graphviz plugin would beat neato and sfdp for diagrams of 30 vertices and up. For Cytoscape.js and Mermaid it would be an alternative to fcose with fewer crossings, not a replacement, and mindmaps stay with cose-bilkent. Left before a port: even edge lengths, small graphs (10–29 vertices), a mindmap preset, and sizes from the command line. See [`docs/sized/`](sized/README.md).
+
+**Sub-program 5.2.x: before a port (Nov 29, 2026).** Size-aware graph-draw leads from 50 vertices up, but four gaps remain before a port is worth starting. Each is a row in the table above:
+- **5.2.1 Even edge lengths.** The `diagram` preset's edge gaps vary more than fcose's (gap_cv 0.44 against 0.30, worse on 98% of Rome graphs). Neighbour-of-neighbour struts stretch edges round crowded vertices.
+- **5.2.2 Small diagrams.** At 10–29 vertices it scores 1.56, against 1.24 for cose-bilkent and 1.31 for fcose. These are the most common diagrams.
+- **5.2.3 Mindmap preset.** On trees it scores 1.47, against cose-bilkent's 1.10, Mermaid's mindmap layout. The drawings are about twice as large.
+- **5.2.4 Sizes from the command line.** Sizes can only be passed from Python. The CLI should read them from GraphML and draw boxes.
+
+Each is scored with the sized-vertex study (`analysis/sized.py`) against the same baselines, and written up in [`docs/sized-followups/`](sized-followups/README.md).
+
+**Result (Nov 29, 2026): all four closed. graph-draw is now the best diagram layout tested.**
+- **5.2.1:** an even-edge finishing phase (`even_edges`, `even_rounds`) makes edges more even than fcose's (median gap_cv 0.22 against 0.30).
+- **5.2.2:** restarts (`restarts`) and a small-graph strut factor (`small_vertices`) win at 10–29 vertices: 1.18 against cose-bilkent's 1.35.
+- **5.2.3:** a `mindmap` preset beats cose-bilkent on trees: 1.09 against 1.16.
+- **5.2.4:** `--label-boxes` and `--sizes` draw boxes from the command line.
+
+The updated `diagram` preset scores 1.50 overall, against 1.78 for fcose and 1.85 for cose-bilkent. It leads every Rome size band, and beats fcose on crossings on 80% of graphs. It still loses on edges through boxes and is slow in Python (about 4 s per graph, mostly 8 restarts). So a port (5.1) is now worth attempting. See [`docs/sized-followups/`](sized-followups/README.md).
 
 ## How we evaluate
 

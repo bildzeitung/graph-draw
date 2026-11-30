@@ -29,6 +29,7 @@ class LaidOutGraph:
     labels: list[str]
     edges: np.ndarray  # (m, 2) indices into node_ids
     positions: np.ndarray  # (n, 2), or (n, dimensions)
+    sizes: np.ndarray | None = None  # (n, dimensions) box extents in layout units, if laid out with sizes
 
 
 def load_graphml(path: str | Path) -> nx.Graph:
@@ -95,4 +96,4 @@ def layout_graph(
         flatten_levels=flatten_levels,
         sizes=sizes,
     )
-    return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions)
+    return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions, sizes=sizes)
