@@ -14,6 +14,7 @@ MATCHINGS = ("lightest", "shared", "jaccard", "lightest_shared", "lightest_jacca
 INTERLEVEL_MODES = ("fixed", "vertices", "diameter", "excess")
 SAMPLING_SCHEMES = ("all", "cap", "round_robin")
 LONG_RANGE_MODES = ("push", "spring")
+NEIGHBOURHOOD_MODES = ("off", "shared", "kernel")
 
 
 @dataclass
@@ -76,6 +77,15 @@ class LayoutConfig:
     long_range_mode: str = "push"
     # Pivots for estimating graph distances on levels above 2000 vertices.
     long_range_pivots: int = 16
+    # Neighbourhood term (research program 4.8, docs/neighbourhood-term/): elastics between vertices
+    # two hops apart, weighted by neighbourhood_weight x (Jaccard of their closed neighbourhoods) **
+    # neighbourhood_power. "shared": constant weights; "kernel": divided by 1 + (drawn distance /
+    # neighbour-of-neighbour strut length)^2. "off" (default) turns it off. Applied on the finest
+    # neighbourhood_levels levels (0: all).
+    neighbourhood_mode: str = "off"
+    neighbourhood_weight: float = 1.0
+    neighbourhood_power: float = 1.0
+    neighbourhood_levels: int = 1
     # Leaf discs (docs/leafdiscs/): smooth each level without its leaves, with every hub a disc whose
     # neighbours sit leaf_spacing edge lengths apart on a ring around it; then put the leaves on the rings.
     leaf_discs: bool = True
@@ -162,6 +172,10 @@ class LayoutConfig:
             raise ValueError("layout.long_range_pivots must be >= 1")
         if self.long_range_mode not in LONG_RANGE_MODES:
             raise ValueError(f"layout.long_range_mode must be one of {', '.join(LONG_RANGE_MODES)}")
+        if self.neighbourhood_mode not in NEIGHBOURHOOD_MODES:
+            raise ValueError(f"layout.neighbourhood_mode must be one of {', '.join(NEIGHBOURHOOD_MODES)}")
+        if self.neighbourhood_levels < 0:
+            raise ValueError("layout.neighbourhood_levels must be >= 0")
         for name in (
             "strut_alpha",
             "tolerance",
@@ -169,6 +183,8 @@ class LayoutConfig:
             "edge_strut_weight",
             "strut_weight",
             "long_range_weight",
+            "neighbourhood_weight",
+            "neighbourhood_power",
             "contact_gap",
             "contact_weight",
         ):
@@ -210,6 +226,10 @@ PRESETS: dict[str, dict[str, Any]] = {
         "long_range_weight": 1.0,
         "long_range_mode": "push",
         "long_range_pivots": 16,
+        "neighbourhood_mode": "off",
+        "neighbourhood_weight": 1.0,
+        "neighbourhood_power": 1.0,
+        "neighbourhood_levels": 1,
         "leaf_discs": False,
         "leaf_spacing": 1.0,
         "twin_fans": False,
@@ -433,6 +453,10 @@ long_range_samples = 0     # > 0: random long-range struts per vertex per iterat
 long_range_weight = 1.0
 long_range_mode = "push"   # or "spring": also pull pairs drawn too far apart
 long_range_pivots = 16     # pivots for estimating graph distances on large levels
+neighbourhood_mode = "off" # "shared" / "kernel": pull vertices two hops apart together, by shared neighbours
+neighbourhood_weight = 1.0
+neighbourhood_power = 1.0  # weights are neighbourhood_weight x Jaccard ** power
+neighbourhood_levels = 1   # on the finest this many levels (0: all)
 leaf_discs = true          # lay hubs and their leaves out as discs (leaves skip smoothing); false: thesis
 leaf_spacing = 0.25        # leaf discs: neighbours this many edge lengths apart on a hub's ring
 twin_fans = false          # with leaf discs: draw degree-2 vertices between the same two hubs as a column

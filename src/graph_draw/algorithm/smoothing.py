@@ -14,6 +14,7 @@ from .sizes import edge_conflicts, radii, reach, touching
 
 if TYPE_CHECKING:
     from .longrange import LongRange
+    from .neighbourhood import Neighbourhood
 
 
 def strut_endpoints(
@@ -79,6 +80,7 @@ def smooth(
     edge_lengths: np.ndarray | None = None,
     half: np.ndarray | None = None,
     contact: tuple[float, float] = (0.0, 0.0),
+    neighbourhood: Neighbourhood | None = None,
 ) -> np.ndarray:
     """Run up to ``iterations`` smoothing iterations on a layout and return the new positions.
 
@@ -119,6 +121,10 @@ def smooth(
     whatever their distance in the graph, and every box lying within ``gap`` of an
     edge not its own is pulled, with the same weight, to the point beside the edge
     where it clears it. A weight of 0 turns both off.
+
+    ``neighbourhood`` adds zero-length elastics between vertices two hops apart
+    (4.8, see ``neighbourhood.Neighbourhood``), entering each iteration like the
+    long-range struts; the kernel's length is the neighbour-of-neighbour strut's.
 
     ``on_iteration(i, pos)`` is called after each iteration (i = 1..iterations)
     with the current positions, for convergence studies. It must not modify pos.
@@ -187,6 +193,10 @@ def smooth(
         if long_range is not None:
             far, weight = long_range.terms(pos, nn_strut, rng, extra=far_extra)
             b += far
+            added += weight
+        if neighbourhood is not None and len(neighbourhood):
+            pull, weight = neighbourhood.terms(pos, nn_strut)
+            b += pull
             added += weight
         if half is not None and contact[1] > 0.0:
             w = contact[1]

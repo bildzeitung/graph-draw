@@ -25,6 +25,7 @@ from .leafdiscs import (
 )
 from .leafdiscs import edge_lengths as disc_edge_lengths
 from .longrange import LongRange
+from .neighbourhood import Neighbourhood
 from .sizes import core_gap, edge_gaps, level_halves, separate
 from .smoothing import smooth
 from .stress import refine as stress_refine
@@ -162,9 +163,11 @@ def _smooth_level(
     edge_lengths: np.ndarray | None = None,
     half: np.ndarray | None = None,
     contact_len: float | None = None,
+    neighbourhood: bool = False,
 ) -> np.ndarray:
     """Choose the struts of one level and smooth it. Contact struts hold boxes ``contact_len``
-    apart (default: contact_gap edge strut lengths)."""
+    apart (default: contact_gap edge strut lengths). ``neighbourhood`` adds the neighbourhood
+    term (cfg.neighbourhood_mode) on this level."""
     struts = choose_struts(n, edges, cfg.strut_sampling, cfg.strut_alpha, rng, cfg.hub_degree, cfg.hub_struts)
     far = None
     if cfg.long_range_samples > 0 and n > 3:
@@ -176,6 +179,11 @@ def _smooth_level(
             cfg.long_range_mode,
             cfg.long_range_pivots,
             rng,
+        )
+    near = None
+    if neighbourhood and cfg.neighbourhood_mode != "off" and cfg.neighbourhood_weight > 0:
+        near = Neighbourhood(
+            n, edges, cfg.neighbourhood_weight, cfg.neighbourhood_mode, cfg.neighbourhood_power
         )
     return smooth(
         pos,
@@ -194,6 +202,7 @@ def _smooth_level(
         edge_lengths=edge_lengths,
         half=half,
         contact=(cfg.contact_gap * edge_len if contact_len is None else contact_len, cfg.contact_weight),
+        neighbourhood=near,
     )
 
 
@@ -332,6 +341,7 @@ def _layout_once(
         leaves = hub_of is not None and bool((hub_of >= 0).any())
         twins = rep_of is not None and bool((rep_of >= 0).any())
         half = halves[k] if halves is not None else None
+        near_on = cfg.neighbourhood_levels == 0 or k < cfg.neighbourhood_levels
         if hub_of is not None and (leaves or twins):
             # Leaf discs: smooth the vertices that are not leaves (or twins), then put the leaves on
             # rings (and the twins in columns).
@@ -358,6 +368,7 @@ def _layout_once(
             core_pos = _smooth_level(
                 cfg, pos[core], len(core), core_edges, iterations, edge_len, nn_len, c_len, rng, watch,
                 extra=extra + column[core], edge_lengths=lengths, half=None if half is None else half[core],
+                neighbourhood=near_on,
             )  # fmt: skip
             pos = pos.copy()
             pos[core] = core_pos
@@ -370,8 +381,9 @@ def _layout_once(
             pos -= pos.mean(axis=0)
         else:
             pos = _smooth_level(
-                cfg, pos, level.n, level.edges, iterations, edge_len, nn_len, c_len, rng, watch, half=half
-            )
+                cfg, pos, level.n, level.edges, iterations, edge_len, nn_len, c_len, rng, watch, half=half,
+                neighbourhood=near_on,
+            )  # fmt: skip
         done += level.n
         if on_work:
             on_work(done, total)
