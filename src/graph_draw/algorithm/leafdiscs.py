@@ -145,6 +145,43 @@ def disc_radii(
     return rho
 
 
+def sized_disc_radii(
+    n: int, edges: np.ndarray, hub_of: np.ndarray, edge_len: float, spacing: float, half: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """With vertex boxes: (ring radius, extra) per vertex.
+
+    A hub's ring must clear its own box, the gap and its largest leaf, and have
+    room for every neighbour's box, ``spacing`` edge lengths apart, around it:
+
+        ring = max(r_hub + L + r_leaf, sum over neighbours of (2 r_j + s L) / 2 pi)    (2D)
+
+    with r a box's bounding radius (a sphere's area in 3D). ``extra`` is how much
+    further the disc reaches than an ordinary vertex with neighbours a gap away,
+    ring - (r_hub + L + r_leaf), as ``rho - L`` is without boxes. Vertices without
+    leaves get ring 0 and extra 0.
+    """
+    dims = half.shape[1]
+    r = np.linalg.norm(half, axis=1)
+    has = np.bincount(hub_of[hub_of >= 0], minlength=n) > 0
+    leaf = hub_of >= 0
+    r_leaf = np.zeros(n)
+    np.maximum.at(r_leaf, hub_of[leaf], r[leaf])
+    a, b = edges[:, 0], edges[:, 1]
+    s = spacing * edge_len
+    if dims == 2:
+        around = (np.bincount(a, weights=2 * r[b] + s, minlength=n)
+                  + np.bincount(b, weights=2 * r[a] + s, minlength=n)) / (2.0 * np.pi)  # fmt: skip
+    else:
+        cap = np.bincount(a, weights=(r[b] + s / 2) ** 2, minlength=n) + np.bincount(
+            b, weights=(r[a] + s / 2) ** 2, minlength=n
+        )
+        around = np.sqrt(cap / 4.0)
+    tight = r + edge_len + r_leaf
+    ring = np.where(has, np.maximum(tight, around), 0.0)
+    extra = np.where(has, ring - tight, 0.0)
+    return ring, extra
+
+
 def edge_lengths(n: int, edges: np.ndarray, extra: np.ndarray, edge_len: float) -> np.ndarray:
     """Edge strut lengths max(L + e_i + e_j, R_i, R_j), with R_v = sum of e_j / pi over v's neighbours."""
     ring = (np.bincount(edges[:, 0], weights=extra[edges[:, 1]], minlength=n)
@@ -172,9 +209,19 @@ def room(pos: np.ndarray, core: np.ndarray, rho: np.ndarray) -> np.ndarray:
 
 
 def place_on_rings(
-    pos: np.ndarray, hub_of: np.ndarray, edges: np.ndarray, rho: np.ndarray, rng: np.random.Generator
+    pos: np.ndarray,
+    hub_of: np.ndarray,
+    edges: np.ndarray,
+    rho: np.ndarray,
+    rng: np.random.Generator,
+    half: np.ndarray | None = None,
+    gap: float = 0.0,
 ) -> np.ndarray:
-    """Put each hub's leaves on its ring, shared among the gaps between its other neighbours by width."""
+    """Put each hub's leaves on its ring, shared among the gaps between its other neighbours by width.
+
+    With ``half`` (box half-extents), a leaf goes at least far enough out along its
+    direction for the two boxes to be ``gap`` apart.
+    """
     pos = pos.copy()
     leaves_by_hub: dict[int, list[int]] = {}
     for leaf in np.flatnonzero(hub_of >= 0).tolist():
@@ -192,7 +239,14 @@ def place_on_rings(
     for hub, leaves in leaves_by_hub.items():
         k, r = len(leaves), float(rho[hub])
         if dims != 2:
-            pos[leaves] = pos[hub] + r * _sphere(k, rng, dims)
+            unit = _sphere(k, rng, dims)
+            dist = np.full(k, r)
+            if half is not None:
+                from .sizes import reach
+
+                clear = reach(np.broadcast_to(half[hub], unit.shape), unit) + gap + reach(half[leaves], unit)
+                dist = np.maximum(dist, clear)
+            pos[leaves] = pos[hub] + dist[:, None] * unit
             continue
         nbrs = others[hub]
         if not nbrs:  # a star: the whole circle
@@ -209,7 +263,14 @@ def place_on_rings(
                     if c
                 ]
             )
-        pos[leaves] = pos[hub] + r * np.column_stack([np.cos(angles), np.sin(angles)])
+        unit = np.column_stack([np.cos(angles), np.sin(angles)])
+        dist = np.full(k, r)
+        if half is not None:
+            from .sizes import reach
+
+            clear = reach(np.broadcast_to(half[hub], unit.shape), unit) + gap + reach(half[leaves], unit)
+            dist = np.maximum(dist, clear)
+        pos[leaves] = pos[hub] + dist[:, None] * unit
     return pos
 
 

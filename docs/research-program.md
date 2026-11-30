@@ -34,7 +34,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.5 | Sampling for scale | Can sampled long-range terms replace neighbour-of-neighbour struts around hubs? | Sampled terms on add32, stars and the bcsstk graphs; run with 2.7 | M | Done |
 | 4.6 | Learned components | Can a learned model give better initial or interpolated layouts? | Check DeepGD and SmartGD code; small prototype on the sample graphs | L | Not started |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Not started |
-| 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Not started |
+| 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes done |
 | 5.3 | Mermaid and Cytoscape.js | Does it beat fcose and cose-bilkent on architecture diagrams and mindmaps? | A Cytoscape.js extension and a Mermaid layout loader over the WASM core; compare on example diagrams | M | Not started |
 | 5.4 | Typst plugin | Can a Typst package lay out graphs natively? | WASM plugin returning coordinates, drawn with CeTZ or Fletcher | M | Not started |
 | 5.5 | LaTeX / TikZ | Can TikZ users choose it like its spring layouts? | A Lua algorithm for small graphs; the C interface for larger ones | M | Not started |
@@ -281,6 +281,14 @@ So at diagram size the best layout tested is SGD on its own, and graph-draw's st
 - **The leaders are size-aware in their forces:** fcose (1.76) and cose-bilkent (1.92; 1.10 on trees), with compact drawings and even edge gaps.
 
 So overlap removal after the layout would make graph-draw a peer of neato, not better. To match fcose, node sizes must enter the layout: rest lengths between box boundaries, leaf rings with a floor at the boxes' half-sizes, repulsion between nearby boxes, and coarse vertices that carry the area they stand for. This is also where the three small-graph causes point. See [`docs/sized/`](sized/README.md).
+
+**Size-aware graph-draw (Nov 29, 2026): second overall, best from 50 vertices up.** `layout_graph(..., sizes=...)` now measures every strut and elastic between box borders. It also gives coarse vertices the area they stand for, lets leaf rings clear their boxes, adds contact struts between touching boxes and between boxes and edges, and finishes with overlap removal. Without sizes nothing changes. A `diagram` preset (strut factor 8, no edge elastics, 50 iterations, no leaf discs) suits it. Diagram scores:
+- **Rome graphs:** 1.66, against fcose 1.61, cose-bilkent 1.75, neato 1.92 and sfdp 1.96. It is the best layout tested from 50 vertices up.
+- **Against fcose:** fewer crossings on 75% of graphs (p = 10⁻²¹) at the same area, with better stress, but less even edges (worse on 98%).
+- **Against neato and sfdp:** better on every score.
+- **Trees:** 1.47 with leaf discs, behind cose-bilkent (1.10) and fcose (1.33).
+
+So per platform: a Graphviz plugin would beat neato and sfdp for diagrams of 30 vertices and up. For Cytoscape.js and Mermaid it would be an alternative to fcose with fewer crossings, not a replacement, and mindmaps stay with cose-bilkent. Left before a port: even edge lengths, small graphs (10–29 vertices), a mindmap preset, and sizes from the command line. See [`docs/sized/`](sized/README.md).
 
 ## How we evaluate
 

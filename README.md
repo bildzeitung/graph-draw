@@ -31,7 +31,7 @@ The HTML viewer is a single file with no external scripts, so it opens offline.
 |---|---|
 | `input` | GraphML file. The graph must be simple (no self-loops or duplicate edges), undirected and connected (thesis §1.1). Any other input is rejected with exit code 1 |
 | `-c, --config` | TOML config file. If you leave it out, the defaults are used |
-| `--preset NAME` | Starts `[layout]` from a preset: `default`, or `thesis` for the thesis defaults. Overrides the config file's `preset` key |
+| `--preset NAME` | Starts `[layout]` from a preset: `default`, `thesis` for the thesis defaults, or `diagram` (for vertex sizes, [`docs/sized/`](docs/sized/README.md)). Overrides the config file's `preset` key |
 | `-o, --output` | Output file, `.svg` or `.html`. The default is the input path with the format's suffix; `-` writes to stdout |
 | `-f, --format` | `svg`, or `html` for an interactive viewer: drag, zoom, hover for labels, and rotate in 3D. The default comes from the output suffix, else `svg` in 2D and `html` in 3D |
 | `-d, --dimensions` | `2` (default) or `3`. An SVG of a 3D layout shows its two widest principal axes, and crossing metrics are refused in 3D |
@@ -59,6 +59,15 @@ svg = render_svg(drawing, cfg.render)
 ```
 
 `layout_preset("thesis", seed=1)` gives a `LayoutConfig` with the thesis defaults, and `load_config(path, preset="thesis")` applies the file's settings on top of them.
+
+**Vertex sizes.** For diagrams, pass each vertex's box (its width and height) and use the `diagram` preset:
+
+```python
+sizes = {v: (len(str(v)) + 4, 2) for v in g}  # width, height, in units of the gap between boxes
+drawing = layout_graph(g, layout_preset("diagram", seed=1), sizes=sizes)
+```
+
+Lengths are then measured between box borders, so adjacent boxes end up about `edge_strut_length` apart and no boxes overlap. On diagram-sized graphs this draws fewer crossings than fcose, neato and sfdp, at the same or smaller area ([`docs/sized/`](docs/sized/README.md)). Sizes are only available from Python for now, not from the command line.
 
 ## Configuration
 
@@ -94,6 +103,8 @@ Run `uv run graph-draw --print-default-config` to get the full file. The `[layou
 | `stress_eta_max` | Initial SGD step: 0 is Zheng et al.'s d_max², which lays the graph out afresh from the multilevel start; smaller keeps more of it | 0 | 0 |
 | `stress_max_vertices` | Graphs above this many vertices are not refined (all-pairs distances need n² memory) | 3000 | 3000 |
 | `elastic_weight`, `edge_strut_weight`, `strut_weight` | Weights on edge elastics, edge struts and neighbour-of-neighbour struts. (0, 2, 0.5) with `strut_factor = 2` is local Kamada–Kawai | 1, 1, 1 | 1, 1, 1 |
+| `overlap_removal` | With vertex sizes: push apart any boxes still overlapping after the layout. See [`docs/sized/`](docs/sized/README.md) | true | true |
+| `contact_gap`, `contact_weight` | With vertex sizes: boxes closer than `contact_gap` edge strut lengths that are not joined by an edge, and boxes that close to an edge not their own, get struts pushing them apart, with this weight (0 turns them off) | 2, 1 | 2, 1 |
 | `seed` | Seed for the RNG (coarsening order and initial layout) | random | random |
 
 The thesis gives two good tuning scenarios (§3.9, ch. 5), both starting from the `thesis` preset:

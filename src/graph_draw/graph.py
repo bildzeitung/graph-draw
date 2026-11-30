@@ -7,8 +7,10 @@ never has to handle them.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import networkx as nx
 import numpy as np
@@ -66,7 +68,10 @@ def layout_graph(
     on_work: WorkFn | None = None,
     dimensions: int = 2,
     flatten_levels: int = 0,
+    sizes: np.ndarray | Mapping[Any, Sequence[float]] | None = None,
 ) -> LaidOutGraph:
+    """Lay out ``g``. ``sizes`` gives each vertex's box (extent along each axis), as an array in
+    node order or a dict keyed by node, and makes the layout size-aware (docs/sized/)."""
     check_supported(g)
     rng = np.random.default_rng(cfg.seed)
     node_ids = [str(v) for v in g.nodes]
@@ -77,6 +82,8 @@ def layout_graph(
     if progress:
         progress(f"{len(node_ids)} vertices, {len(edges)} edges")
 
+    if isinstance(sizes, Mapping):
+        sizes = np.array([sizes[v] for v in g.nodes], dtype=np.float64)
     positions = layout_connected(
         len(node_ids),
         edges,
@@ -86,5 +93,6 @@ def layout_graph(
         on_work,
         dimensions=dimensions,
         flatten_levels=flatten_levels,
+        sizes=sizes,
     )
     return LaidOutGraph(node_ids=node_ids, labels=labels, edges=edges, positions=positions)

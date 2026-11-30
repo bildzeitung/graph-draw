@@ -8,7 +8,7 @@ Research program pillar 5 is about getting graph-draw into diagram tools (Mermai
 
 **Follow-up (4.3):** a finest-level stress pass closes the gap, but SGD alone does as well. See [`docs/stress/`](../stress/README.md).
 
-**Follow-up (sized vertices):** with a box for every vertex, the verdict stands. graph-draw's drawings need 60× fcose's area to avoid overlaps, Graphviz's overlap removal brings it level with neato, and the size-aware fcose and cose-bilkent lead. See [`docs/sized/`](../sized/README.md).
+**Follow-up (sized vertices):** with a box for every vertex, the verdict stands. graph-draw's drawings need 60× fcose's area to avoid overlaps, Graphviz's overlap removal brings it level with neato, and the size-aware fcose and cose-bilkent lead. Made size-aware itself, with a `diagram` preset, graph-draw comes second to fcose overall and is best from 50 vertices up. See [`docs/sized/`](../sized/README.md).
 
 ## Setup
 

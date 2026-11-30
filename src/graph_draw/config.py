@@ -91,6 +91,14 @@ class LayoutConfig:
     stress_eta_max: float = 0.0
     # Graphs above this many vertices are not refined (all-pairs distances need n^2 memory).
     stress_max_vertices: int = 3000
+    # With vertex sizes (layout_graph(..., sizes=...), docs/sized/): push apart any boxes still
+    # overlapping after the layout. Without sizes it does nothing.
+    overlap_removal: bool = True
+    # With vertex sizes: contact struts. Each iteration, boxes closer than contact_gap edge strut
+    # lengths that are not joined by an edge get a strut holding them that far apart, with weight
+    # contact_weight (0 turns them off).
+    contact_gap: float = 2.0
+    contact_weight: float = 1.0
     # Random seed (coarsening order, initial layout). None means nondeterministic.
     seed: int | None = None
 
@@ -132,6 +140,8 @@ class LayoutConfig:
             "edge_strut_weight",
             "strut_weight",
             "long_range_weight",
+            "contact_gap",
+            "contact_weight",
         ):
             if getattr(self, name) < 0:
                 raise ValueError(f"layout.{name} must be >= 0")
@@ -176,12 +186,30 @@ PRESETS: dict[str, dict[str, Any]] = {
         "stress_epochs": 0,
         "stress_eta_max": 0.0,
         "stress_max_vertices": 3000,
+        "overlap_removal": True,
+        "contact_gap": 2.0,
+        "contact_weight": 1.0,
+    },
+    # Diagrams with vertex sizes (docs/sized/): pass sizes in units of the gap wanted between
+    # adjacent boxes (or set edge_strut_length to that gap). Short neighbour-of-neighbour struts
+    # keep the drawing compact around its boxes, edge struts without elastics keep edge gaps even,
+    # and contact struts keep boxes off each other and off edges. Leaf discs off: they help trees
+    # (mindmaps) but cost crossings on general diagrams; turn them on for trees.
+    "diagram": {
+        "strut_factor": 8.0,
+        "elastic_weight": 0.0,
+        "edge_strut_weight": 2.0,
+        "strut_weight": 0.5,
+        "iterations": 50,
+        "leaf_discs": False,
+        "contact_gap": 2.0,
+        "contact_weight": 1.0,
     },
 }
 
 
 def layout_preset(name: str, **overrides: Any) -> LayoutConfig:
-    """A LayoutConfig from a named preset ("default" or "thesis"), with any settings overridden."""
+    """A LayoutConfig from a named preset ("default", "thesis" or "diagram"), with overrides."""
     if name not in PRESETS:
         raise ValueError(f"unknown preset {name!r}; choose from {', '.join(PRESETS)}")
     cfg = LayoutConfig(**{**PRESETS[name], **overrides})

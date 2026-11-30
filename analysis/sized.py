@@ -12,6 +12,8 @@ uniformly from 3..16 per vertex (fixed per graph, the same for every layout and 
 Layouts:
   size-aware   neato, fdp, sfdp    Graphviz, fixed-size boxes, overlap=prism
                fcose, cose-bilkent, cose   Cytoscape.js, node width and height
+               gdsized*            graph-draw given the boxes (layout_connected(..., sizes=)),
+                                   0.5 in gaps; see GD_SIZED
   size-blind   graphdraw (defaults), graphdraw_nodiscs, graphdraw_lr16, graphdraw_sgd30,
                sgd, kk, fr, and neato_points, fcose_points (the point / default-node runs)
   + prism      graphdraw, graphdraw_nodiscs, graphdraw_lr16, sgd and kk, each followed by
@@ -71,7 +73,23 @@ SIZE_AWARE = ("neato", "fdp", "sfdp", "fcose", "cose-bilkent", "cose")
 POINT_RUNS = {"neato_points": "neato", "fcose_points": "fcose"}  # JS runs without boxes
 BLIND = ("graphdraw", "graphdraw_nodiscs", "graphdraw_lr16", "graphdraw_sgd30", "sgd", "kk", "fr")
 PRISMED = ("graphdraw", "graphdraw_nodiscs", "graphdraw_lr16", "sgd", "kk")
-ALGOS = (*SIZE_AWARE, *POINT_RUNS, *BLIND, *(f"{a}+prism" for a in PRISMED))
+# Size-aware graph-draw (layout_connected(..., sizes=boxes)): gaps of GAP_L inches between adjacent
+# boxes, no edge elastics (weights 0, 2, 0.5), contact struts.
+GAP_L = 0.5
+_SIZED = {"edge_strut_length": GAP_L, "elastic_weight": 0.0, "edge_strut_weight": 2.0, "strut_weight": 0.5,
+          "contact_gap": 1.0, "contact_weight": 4.0}  # fmt: skip
+GD_SIZED: dict[str, dict[str, Any]] = {
+    "gdsized": {"edge_strut_length": GAP_L},  # sizes, every other setting at its default
+    "gdsized_sf8": {**_SIZED, "strut_factor": 8.0},
+    "gdsized_sf8_c1": {**_SIZED, "strut_factor": 8.0, "contact_weight": 1.0},
+    "gdsized_sf8_nodiscs": {**_SIZED, "strut_factor": 8.0, "leaf_discs": False},
+    "gdsized_sf8_nodiscs_c1": {**_SIZED, "strut_factor": 8.0, "leaf_discs": False, "contact_weight": 1.0},
+    "gdsized_sf8_lr16": {**_SIZED, "strut_factor": 8.0, "long_range_samples": 16, "long_range_weight": 4.0},
+    # The "diagram" preset, and with leaf discs (for trees)
+    "gdsized_diagram": {"preset": "diagram", "edge_strut_length": GAP_L},
+    "gdsized_diagram_discs": {"preset": "diagram", "edge_strut_length": GAP_L, "leaf_discs": True},
+}
+ALGOS = (*SIZE_AWARE, *GD_SIZED, *POINT_RUNS, *BLIND, *(f"{a}+prism" for a in PRISMED))
 # metric -> (higher is better, is a count)
 METRICS = {
     "crossings": (False, True),
@@ -208,6 +226,38 @@ def _scores(row: dict[str, Any], job: dict[str, Any], result: dict[str, Any]) ->
 # ---------------------------------------------------------------- layouts
 
 
+def _sized_layout(job: dict[str, Any]) -> dict[str, Any]:
+    try:
+        import numba
+
+        numba.set_num_threads(1)
+    except ImportError:
+        pass
+    from graph_draw import layout_preset
+    from graph_draw.algorithm import layout_connected
+
+    n, edges = job["n"], np.array(job["edges"], dtype=np.int64).reshape(-1, 2)
+    t0 = time.perf_counter()
+    options = dict(GD_SIZED[job["algo"]])
+    cfg = layout_preset(options.pop("preset", "default"), seed=job["seed"], **options)
+    pos = layout_connected(n, edges, cfg, np.random.default_rng(job["seed"]), sizes=np.array(job["boxes"]))
+    return {"id": job["id"], "pos": pos.tolist(), "seconds": time.perf_counter() - t0}
+
+
+def _warm_up() -> None:
+    _sized_layout({"id": "", "n": 4, "edges": [[0, 1], [1, 2], [2, 3]], "algo": "gdsized_sf8_lr16", "seed": 0,
+                   "boxes": [[1.0, 0.5]] * 4})  # fmt: skip
+
+
+def run_sized(jobs: list[dict[str, Any]], workers: int) -> list[dict[str, Any]]:
+    if not jobs:
+        return []
+    from concurrent.futures import ProcessPoolExecutor as Pool
+
+    with Pool(min(workers, len(jobs)), mp_context=get_context("spawn"), initializer=_warm_up) as pool:
+        return list(pool.map(_sized_layout, jobs, chunksize=8))
+
+
 def layouts(work: list[dict[str, Any]], workers: int) -> dict[str, dict[str, Any]]:
     """All layouts; the +prism runs reuse the size-blind run of the same graph and seed."""
     blind = [dict(j, id=j["id"]) for j in work if j["algo"] in BLIND]
@@ -243,6 +293,8 @@ def layouts(work: list[dict[str, Any]], workers: int) -> dict[str, dict[str, Any
     for j in work:
         if j["algo"] in BLIND:
             out[j["id"]] = py[j["id"]]
+    for r in run_sized([j for j in work if j["algo"] in GD_SIZED], workers):
+        out[r["id"]] = r
     return out
 
 
@@ -409,6 +461,12 @@ def analyse(
         ("graphdraw_lr16+prism", "sgd+prism"),
         ("graphdraw_lr16+prism", "neato"),
         ("graphdraw_nodiscs+prism", "graphdraw+prism"),
+        ("gdsized_diagram", "fcose"),
+        ("gdsized_diagram", "cose-bilkent"),
+        ("gdsized_diagram", "neato"),
+        ("gdsized_diagram", "sfdp"),
+        ("gdsized_diagram", "graphdraw+prism"),
+        ("gdsized_diagram_discs", "gdsized_diagram"),
     ):
         if all(a in keep for a in (me, other)):
             paired(means, rome, me, other)
@@ -421,7 +479,7 @@ def analyse(
 def pictures(
     size: int = 240,
     algos: Annotated[str, typer.Option(help="comma-separated layouts, one row each")] = (
-        "graphdraw,graphdraw+prism,graphdraw_lr16+prism,sgd+prism,neato,fcose"
+        "graphdraw,graphdraw+prism,gdsized_diagram,gdsized_diagram_discs,neato,fcose"
     ),
     out: str = "drawings.png",
 ) -> None:

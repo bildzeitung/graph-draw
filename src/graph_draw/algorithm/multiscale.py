@@ -19,14 +19,18 @@ from .leafdiscs import (
     place_on_rings,
     place_twins,
     room,
+    sized_disc_radii,
     twin_reps,
 )
 from .leafdiscs import edge_lengths as disc_edge_lengths
 from .longrange import LongRange
+from .sizes import core_gap, level_halves, separate
 from .smoothing import smooth
 from .stress import refine as stress_refine
 from .struts import choose_struts
 
+SEPARATION_GAP = 0.1
+"""Overlap removal leaves boxes at least this many edge strut lengths apart."""
 MAX_STRUT_RANGE = 1e12
 """Largest allowed ratio between strut lengths on different levels (omega**levels)."""
 
@@ -155,6 +159,7 @@ def _smooth_level(
     watch: Callable[[int, np.ndarray], None] | None,
     extra: np.ndarray | None = None,
     edge_lengths: np.ndarray | None = None,
+    half: np.ndarray | None = None,
 ) -> np.ndarray:
     """Choose the struts of one level and smooth it."""
     struts = choose_struts(n, edges, cfg.strut_sampling, cfg.strut_alpha, rng, cfg.hub_degree, cfg.hub_struts)
@@ -184,6 +189,8 @@ def _smooth_level(
         long_range=far,
         extra=extra,
         edge_lengths=edge_lengths,
+        half=half,
+        contact=(cfg.contact_gap * edge_len, cfg.contact_weight),
     )
 
 
@@ -199,6 +206,7 @@ def layout_connected(
     observer: IterationObserver | None = None,
     dimensions: int = 2,
     flatten_levels: int = 0,
+    sizes: np.ndarray | None = None,
 ) -> np.ndarray:
     """Lay out a simple connected graph and return its ``(n, dimensions)`` vertex positions.
 
@@ -218,6 +226,13 @@ def layout_connected(
     ``flatten_levels`` > 0 (with ``dimensions`` = 3) lays out the coarse levels
     in 3D and the finest ``flatten_levels`` levels in 2D: on reaching them the
     3D layout is projected onto its two principal axes. The result is 2D.
+
+    ``sizes`` (``(n, dimensions)``, each vertex's box extent along each axis, in
+    the units of ``cfg.edge_strut_length``) makes the layout size-aware
+    (``algorithm.sizes``): struts are measured between box borders, so adjacent
+    boxes end up about an edge strut length apart, coarse vertices carry the area
+    of the boxes they stand for, leaf rings clear their boxes, and a final pass
+    removes any overlaps left. Without ``sizes`` vertices are points, as before.
     """
     out_dims = 2 if flatten_levels > 0 else dimensions
     if n <= 1:
@@ -225,6 +240,14 @@ def layout_connected(
 
     levels = build_hierarchy(n, edges, cfg.coarsest_size, rng, prune=cfg.coarsening == "pruned")
     edge_lengths = edge_strut_lengths(cfg, levels)
+    halves: list[np.ndarray] | None = None
+    if sizes is not None:
+        sizes = np.asarray(sizes, dtype=np.float64)
+        if sizes.shape != (n, out_dims) or not np.isfinite(sizes).all() or (sizes < 0).any():
+            raise LayoutError(f"sizes must be a finite, non-negative ({n}, {out_dims}) array")
+        if flatten_levels > 0:
+            raise LayoutError("sizes cannot be combined with flatten_levels")
+        halves = level_halves(levels, sizes)
     if progress:
         progress("levels: " + " -> ".join(str(lv.n) for lv in levels))
     total = sum(lv.n for lv in levels)
@@ -252,10 +275,17 @@ def layout_connected(
         rep_of = twin_reps(level.n, level.edges, hub_of) if hub_of is not None and cfg.twin_fans else None
         leaves = hub_of is not None and bool((hub_of >= 0).any())
         twins = rep_of is not None and bool((rep_of >= 0).any())
+        half = halves[k] if halves is not None else None
         if hub_of is not None and (leaves or twins):
             # Leaf discs: smooth the vertices that are not leaves (or twins), then put the leaves on
             # rings (and the twins in columns).
-            rho = disc_radii(level.n, level.edges, hub_of, edge_len, cfg.leaf_spacing, dims_k)
+            sized_extra = None
+            if half is not None:
+                rho, sized_extra = sized_disc_radii(
+                    level.n, level.edges, hub_of, edge_len, cfg.leaf_spacing, half
+                )
+            else:
+                rho = disc_radii(level.n, level.edges, hub_of, edge_len, cfg.leaf_spacing, dims_k)
             keep = hub_of < 0
             spacing = cfg.leaf_spacing * edge_len
             column = np.zeros(level.n)
@@ -267,22 +297,24 @@ def layout_connected(
             index[core] = np.arange(len(core))
             core_edges = index[level.edges]
             core_edges = core_edges[(core_edges >= 0).all(axis=1)]
-            extra = (rho - edge_len)[core]
+            extra = (rho - edge_len)[core] if sized_extra is None else sized_extra[core]
             lengths = disc_edge_lengths(len(core), core_edges, extra, edge_len)
             core_pos = _smooth_level(
                 cfg, pos[core], len(core), core_edges, iterations, edge_len, nn_len, c_len, rng, watch,
-                extra=extra + column[core], edge_lengths=lengths,
+                extra=extra + column[core], edge_lengths=lengths, half=None if half is None else half[core],
             )  # fmt: skip
             pos = pos.copy()
             pos[core] = core_pos
             if rep_of is not None and twins:
                 pos = place_twins(pos, rep_of, level.edges, spacing, core, rng)
             if leaves:
-                pos = place_on_rings(pos, hub_of, level.edges, room(pos, core, rho), rng)
+                # With boxes, leaves sit as far from their hub's border as core edges are long.
+                leaf_gap = edge_len if half is None else core_gap(pos, core_edges, core, half, edge_len)
+                pos = place_on_rings(pos, hub_of, level.edges, room(pos, core, rho), rng, half, leaf_gap)
             pos -= pos.mean(axis=0)
         else:
             pos = _smooth_level(
-                cfg, pos, level.n, level.edges, iterations, edge_len, nn_len, c_len, rng, watch
+                cfg, pos, level.n, level.edges, iterations, edge_len, nn_len, c_len, rng, watch, half=half
             )
         done += level.n
         if on_work:
@@ -291,4 +323,7 @@ def layout_connected(
         pos = stress_refine(
             pos, n, edges, cfg.stress_epochs, cfg.stress_eta_max, rng, cfg.stress_max_vertices
         )
+    if halves is not None and cfg.overlap_removal:
+        pos = separate(pos, halves[0], SEPARATION_GAP * cfg.edge_strut_length)
+        pos -= pos.mean(axis=0)
     return pos
