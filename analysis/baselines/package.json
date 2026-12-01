@@ -1,13 +1,16 @@
 {
   "name": "graph-draw-baselines",
   "private": true,
-  "description": "Graphviz (WebAssembly) and Cytoscape.js layouts for analysis/smallgraphs.py, sized.py and cytoscape.py",
+  "description": "Graphviz (WebAssembly), Cytoscape.js and Mermaid (headless Chrome) layouts for analysis/smallgraphs.py, sized.py, cytoscape.py and mermaid.py",
   "type": "module",
   "dependencies": {
     "@hpcc-js/wasm-graphviz": "1.6.1",
+    "@mermaid-js/layout-tidy-tree": "1.0.1",
     "cytoscape": "3.30.4",
     "cytoscape-cose-bilkent": "4.1.0",
     "cytoscape-fcose": "2.2.0",
-    "cytoscape-graph-draw": "file:../../js/cytoscape-graph-draw"
+    "cytoscape-graph-draw": "file:../../js/cytoscape-graph-draw",
+    "mermaid": "12.4.0",
+    "puppeteer": "24.43.1"
   }
 }

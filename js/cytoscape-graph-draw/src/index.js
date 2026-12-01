@@ -10,25 +10,7 @@
 // Each node's box is its rendered size, and the layout keeps boxes apart, so labelled boxes of
 // different widths don't overlap. A seed fixes the layout, the same in every browser.
 
-import { initSync, layout as coreLayout } from "../wasm/graph_draw_core.js";
-import wasmBase64 from "../wasm/inline.js";
-
-let ready = false;
-
-function decode(base64) {
-  if (typeof Buffer !== "undefined") return Buffer.from(base64, "base64");
-  const text = atob(base64);
-  const bytes = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-  return bytes;
-}
-
-function load() {
-  if (!ready) {
-    initSync({ module: decode(wasmBase64) });
-    ready = true;
-  }
-}
+import { layout as coreLayout } from "graph-draw-wasm";
 
 const defaults = {
   // graph-draw preset: "diagram" (boxes, any graph), "mindmap" (trees), "default" or "thesis".
@@ -88,15 +70,11 @@ GraphDrawLayout.prototype.run = function () {
   const options = this.options;
   const eles = options.eles;
   const { nodes, edges, sizes } = graphOf(eles, options);
-  let pos = new Float64Array(0);
-  if (nodes.length > 0) {
-    load();
-    const settings = Object.assign(
-      { preset: options.preset, seed: options.seed, edge_strut_length: options.edgeGap },
-      options.settings,
-    );
-    pos = coreLayout(nodes.length, edges, sizes, JSON.stringify(settings));
-  }
+  const settings = Object.assign(
+    { preset: options.preset, seed: options.seed, edge_strut_length: options.edgeGap },
+    options.settings,
+  );
+  const pos = coreLayout(nodes.length, edges, sizes, settings);
   let cx = 0;
   let cy = 0;
   if (options.boundingBox) {

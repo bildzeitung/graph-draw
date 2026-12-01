@@ -1,0 +1,21 @@
+{
+  "name": "graph-draw-wasm",
+  "version": "0.1.0",
+  "description": "graph-draw's Rust layout core as inlined WebAssembly, for the JavaScript plugins (research program 5.3)",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "wasm/graph_draw_core.js",
+    "wasm/inline.js"
+  ],
+  "keywords": ["layout", "graph drawing", "force-directed", "diagram", "webassembly"],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/"
+  }
+}

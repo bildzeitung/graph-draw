@@ -1,0 +1,23 @@
+{
+  "name": "mermaid-layout-graph-draw",
+  "version": "0.1.0",
+  "description": "graph-draw's elastic multi-scale layout for Mermaid, chosen with layout: graph-draw (research program 5.3.2)",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": ["src"],
+  "keywords": ["mermaid", "layout", "graph drawing", "force-directed", "diagram", "mindmap"],
+  "peerDependencies": {
+    "mermaid": "^11.0.0 || ^12.0.0"
+  },
+  "dependencies": {
+    "graph-draw-wasm": "file:../graph-draw-wasm"
+  },
+  "scripts": {
+    "build": "npm --prefix ../graph-draw-wasm run build",
+    "test": "node --test test/"
+  }
+}

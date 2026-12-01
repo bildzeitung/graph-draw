@@ -9,11 +9,16 @@
     ".": "./src/index.js"
   },
   "files": [
-    "src",
-    "wasm/graph_draw_core.js",
-    "wasm/inline.js"
+    "src"
   ],
-  "keywords": ["cytoscape", "cytoscape-extension", "layout", "graph drawing", "force-directed", "diagram"],
+  "keywords": [
+    "cytoscape",
+    "cytoscape-extension",
+    "layout",
+    "graph drawing",
+    "force-directed",
+    "diagram"
+  ],
   "peerDependencies": {
     "cytoscape": "^3.2.0"
   },
@@ -21,7 +26,10 @@
     "cytoscape": "3.30.4"
   },
   "scripts": {
-    "build": "node build.mjs",
+    "build": "npm --prefix ../graph-draw-wasm run build",
     "test": "node --test test/"
+  },
+  "dependencies": {
+    "graph-draw-wasm": "file:../graph-draw-wasm"
   }
 }

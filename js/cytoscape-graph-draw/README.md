@@ -35,10 +35,10 @@ Node boxes are their rendered sizes. Several components are laid out separately 
 
 ## Building
 
-The WebAssembly comes from [`rust/`](../../rust/README.md). You need cargo with the `wasm32-unknown-unknown` target and `wasm-bindgen-cli` at the crate's `wasm-bindgen` version.
+The layout runs in [`graph-draw-wasm`](../graph-draw-wasm/README.md), the Rust core as inlined WebAssembly, so it loads synchronously. Building it needs cargo with the `wasm32-unknown-unknown` target and `wasm-bindgen-cli`.
 
 ```bash
 npm install
-npm run build    # wasm/: the core, inlined as base64 so it loads synchronously
+npm run build    # builds ../graph-draw-wasm
 npm test
 ```

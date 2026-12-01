@@ -1,5 +1,6 @@
 // Builds the WebAssembly core (rust/) and inlines it, so the layout loads synchronously in
-// browsers, bundlers and Node alike: Cytoscape.js runs layouts synchronously.
+// browsers, bundlers and Node alike: Cytoscape.js runs layouts synchronously, and Mermaid's
+// layout loaders then need no WebAssembly file of their own.
 //
 // Needs cargo with the wasm32-unknown-unknown target and wasm-bindgen-cli at the crate's
 // wasm-bindgen version (rust/README.md).
