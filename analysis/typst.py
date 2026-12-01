@@ -26,7 +26,6 @@ scale     the 20 tsNET graphs (72-4,941 vertices) with 0.3 in boxes, 1 seed: com
 from __future__ import annotations
 
 import csv
-import itertools
 import json
 import os
 import subprocess
@@ -136,18 +135,6 @@ def _bezier(points: list[tuple[float, ...]], per: int = 8) -> np.ndarray:
     return np.concatenate(out)
 
 
-def _dense(poly: list[list[float]], step: float = 1.0) -> list[list[float]]:
-    """The polyline resampled every `step` pt, so the edges-through-boxes score, which tests an
-    edge's points, sees every box the edge crosses."""
-    p = np.array(poly, dtype=float)
-    out = [p[:1]]
-    for a, b in itertools.pairwise(p):
-        k = max(1, int(np.ceil(np.linalg.norm(b - a) / step)))
-        t = np.linspace(0, 1, k + 1)[1:, None]
-        out.append(a + (b - a) * t)
-    return np.concatenate(out).tolist()
-
-
 def _clip(c: np.ndarray, p: np.ndarray, size: np.ndarray) -> np.ndarray:
     d = p - c
     with np.errstate(divide="ignore"):
@@ -169,7 +156,7 @@ def geometry(record: dict[str, Any], sizes: np.ndarray, edges: list[list[int]]) 
             pos[int(name[1:])] = (x, y)
         polys = [_bezier([tuple(p) for p in e]).tolist() for e in record["edges"] if len(e) >= 2]
     nodes = np.column_stack([pos - sizes / 2, sizes]).tolist()
-    return {"nodes": nodes, "labels": [], "edges": [_dense(p) for p in polys], "centres": pos}
+    return {"nodes": nodes, "labels": [], "edges": [mm.dense(p) for p in polys], "centres": pos}
 
 
 def _compile(text: str, timeout: float) -> tuple[float, Any]:

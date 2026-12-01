@@ -21,7 +21,6 @@ scale     the 20 tsNET graphs (72-7,000 vertices), small fixed boxes, 1 seed: ti
 from __future__ import annotations
 
 import csv
-import itertools
 import json
 import os
 import subprocess
@@ -85,16 +84,6 @@ def _bezier(points: list[tuple[float, ...]], per: int = 8) -> np.ndarray:
     return np.concatenate(out)
 
 
-def _dense(poly: np.ndarray, step: float = 1.0) -> list[list[float]]:
-    """The polyline resampled every `step` pt, so the edges-through-boxes score, which tests an
-    edge's points, sees every box the edge crosses."""
-    out = [poly[:1]]
-    for a, b in itertools.pairwise(poly):
-        k = max(1, int(np.ceil(np.linalg.norm(b - a) / step)))
-        out.append(a + (b - a) * np.linspace(0, 1, k + 1)[1:, None])
-    return np.concatenate(out).tolist()
-
-
 def geometry(drawing: dict[str, Any]) -> dict[str, Any]:
     """Node boxes (top-left corner, size) and edge polylines from Graphviz's -Tjson."""
     nodes = []
@@ -110,7 +99,7 @@ def geometry(drawing: dict[str, Any]) -> dict[str, Any]:
         for spline in e["pos"].split(";"):
             pts = [tuple(map(float, tok.split(","))) for tok in spline.split() if tok[:2] not in ("e,", "s,")]
             if len(pts) >= 2:
-                edges.append(_dense(_bezier(pts)))
+                edges.append(mm.dense(_bezier(pts)))
     return {"nodes": nodes, "labels": [], "edges": edges}
 
 

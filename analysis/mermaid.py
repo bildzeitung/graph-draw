@@ -24,6 +24,7 @@ graph-draw.
 from __future__ import annotations
 
 import csv
+import itertools
 import json
 import math
 import re
@@ -228,6 +229,18 @@ def render(jobs: list[dict[str, Any]], procs: int) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------- scores
+
+
+def dense(poly: np.ndarray | list[list[float]], step: float = 1.0) -> list[list[float]]:
+    """The polyline resampled every `step` units, so the edges-through-boxes score, which tests
+    an edge's points, sees every box the edge crosses. The Graphviz, Typst and TikZ studies
+    resample their edges with it; Mermaid's are sampled every 4 px in the browser."""
+    p = np.asarray(poly, dtype=float)
+    out = [p[:1]]
+    for a, b in itertools.pairwise(p):
+        k = max(1, int(np.ceil(np.linalg.norm(b - a) / step)))
+        out.append(a + (b - a) * np.linspace(0, 1, k + 1)[1:, None])
+    return np.concatenate(out).tolist()
 
 
 def _inside(points: np.ndarray, box: np.ndarray, margin: float) -> np.ndarray:
