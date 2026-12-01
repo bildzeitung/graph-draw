@@ -1,0 +1,11 @@
+[package]
+name = "graph-draw"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["D. M. Klein"]
+license = "MIT"
+description = "Automatic graph layout: elastic multi-scale drawing with labelled boxes that don't overlap."
+keywords = ["graph", "layout", "network", "diagram", "graph drawing"]
+categories = ["visualization"]
+compiler = "0.13.0"
+exclude = ["test"]

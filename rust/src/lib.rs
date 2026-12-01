@@ -27,6 +27,8 @@ pub mod smooth;
 
 #[cfg(feature = "python")]
 mod python;
+#[cfg(all(feature = "typst", target_arch = "wasm32"))]
+mod typst;
 #[cfg(feature = "wasm")]
 mod wasm;
 

@@ -49,6 +49,12 @@ node examples/layout.mjs
 
 Use `--target web` for browsers and bundlers.
 
+**Typst.** Typst's `plugin()` speaks its own WebAssembly protocol, byte buffers in and out, so the `typst` feature builds a second module with no wasm-bindgen. It exports `layout(request)`, where the request is JSON (`{"n", "edges", "sizes", "settings"}`) and the result the flat positions as JSON. The Typst package in [`typst/`](../typst/README.md) builds and wraps it:
+
+```bash
+cargo build --release --lib --features typst --target wasm32-unknown-unknown --target-dir target/typst
+```
+
 **Python.** `graph_draw_core.layout(n, edges, sizes=None, settings="{}")` returns a list of positions, and `count_crossings(positions, edges)` counts crossings. Build the module with [maturin](https://www.maturin.rs/) from the repository root:
 
 ```bash
@@ -72,4 +78,4 @@ uv pip install --reinstall rust/target/wheels/graph_draw_core-*.whl
 | `geom` | `algorithm/graph_ops.py`, `metrics/crossings.py` (crossing count) |
 | `pack` | (none: the Python package refuses disconnected graphs) |
 | `rng` | NumPy's generator |
-| `ffi`, `python`, `wasm` | the bindings |
+| `ffi`, `python`, `wasm`, `typst` | the bindings |
