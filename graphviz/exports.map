@@ -1,0 +1,4 @@
+{
+  global: gvplugin_graphdraw_LTX_library;
+  local: *;
+};
