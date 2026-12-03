@@ -13,9 +13,12 @@ Currently available:
 * ``shape_gabriel``, ``shape_rng``, ``shape_emst``, ``shape_knn``: shape-based
   quality (Eades et al. 2017), higher is better (:mod:`.shape`)
 * ``stress``: normalised Kamada-Kawai stress
+* ``flow``: coherence of the arcs' directions, edges read tail to head, higher is
+  better; ``backward_arcs``: share against the predominant direction, less a
+  feedback-arc-set heuristic's (:mod:`.flow`)
 """
 
-from . import crossings, shape
+from . import crossings, flow, shape
 from .crossings import (
     brute_force_crossings,
     count_crossings,
@@ -23,6 +26,7 @@ from .crossings import (
     estimate_crossings,
     numba_available,
 )
+from .flow import Flow, feedback_arc_set, feedback_share, progress
 from .registry import (
     Drawing,
     Metric,
@@ -38,6 +42,7 @@ from .shape import community_separation, shape_quality, stress
 
 __all__ = [
     "Drawing",
+    "Flow",
     "Metric",
     "MetricResult",
     "SimpleDrawing",
@@ -49,9 +54,13 @@ __all__ = [
     "crossings_per_segment",
     "estimate_crossings",
     "evaluate",
+    "feedback_arc_set",
+    "feedback_share",
+    "flow",
     "format_result",
     "get_metric",
     "numba_available",
+    "progress",
     "register_metric",
     "shape",
     "shape_quality",
