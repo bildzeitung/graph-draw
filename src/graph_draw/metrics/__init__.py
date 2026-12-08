@@ -16,9 +16,11 @@ Currently available:
 * ``flow``: coherence of the arcs' directions, edges read tail to head, higher is
   better; ``backward_arcs``: share against the predominant direction, less a
   feedback-arc-set heuristic's (:mod:`.flow`)
+* ``spacing_imbalance``: how much tighter neighbouring boxes are packed along one axis than
+  across it, 0 when even (:mod:`.spacing`)
 """
 
-from . import crossings, flow, shape
+from . import crossings, flow, shape, spacing
 from .crossings import (
     brute_force_crossings,
     count_crossings,
@@ -39,6 +41,7 @@ from .registry import (
     register_metric,
 )
 from .shape import community_separation, shape_quality, stress
+from .spacing import Spacing
 
 __all__ = [
     "Drawing",
@@ -46,6 +49,7 @@ __all__ = [
     "Metric",
     "MetricResult",
     "SimpleDrawing",
+    "Spacing",
     "available_metrics",
     "brute_force_crossings",
     "community_separation",
@@ -64,5 +68,6 @@ __all__ = [
     "register_metric",
     "shape",
     "shape_quality",
+    "spacing",
     "stress",
 ]
