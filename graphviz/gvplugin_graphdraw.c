@@ -14,7 +14,8 @@
  *   splines      edges are routed as neato routes them (line by default, or true, polyline,
  *                ortho, curved), by neato's own router
  *
- * Loops and repeated edges don't affect the layout, and edge direction is ignored. Clusters,
+ * Loops and repeated edges don't affect the layout. Each pair is passed tail to head (its first
+ * edge's), which only the core's directed settings in gd_settings use. Clusters,
  * pinned positions (pos, pin) and edge lengths (len) are not used.
  *
  * Graphviz doesn't install the headers declaring its layout helpers, so they are declared
@@ -212,8 +213,10 @@ static bool place(graph_t *g) {
         }
         if (seen)
           continue;
-        edges[2 * m] = (uint32_t)ND_id(v);
-        edges[2 * m + 1] = (uint32_t)ND_id(w);
+        /* tail first, so the core's directed settings (flow_tilt, flow_gap) see the arc */
+        node_t *t = agtail(e) == v ? v : w;
+        edges[2 * m] = (uint32_t)ND_id(t);
+        edges[2 * m + 1] = (uint32_t)ND_id(t == v ? w : v);
         m++;
       }
     char error[512] = "";

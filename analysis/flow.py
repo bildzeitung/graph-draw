@@ -15,8 +15,10 @@ Graphs:
   docs     Mermaid's documentation examples with arrows and a declared direction, 4 nodes or more
 
 Layouts: through Mermaid in headless Chrome (analysis/baselines/mermaid.mjs) dagre, elk,
-layered and elk.stress, which follow direction except elk.stress, and graph-draw (undirected);
-through native Graphviz dot (directed), neato and sfdp with overlap=prism (undirected).
+layered and elk.stress, which follow direction except elk.stress, graph-draw (undirected), and
+graph-draw with the core's directed settings (DIRECTED, DIRECTED_LIGHT; flow_angle from the
+diagram's direction); through native Graphviz dot (directed), neato and sfdp with overlap=prism
+(undirected), and graph-draw's engine (-Kgraphdraw) with the directed settings.
 
     uv run python analysis/flow.py run
     uv run python analysis/flow.py analyse > docs/flow/tables.md
@@ -67,9 +69,29 @@ gv = _study("graphviz")
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "flow"
-MERMAID_LAYOUTS = ("graph-draw", "dagre", "elk", "layered", "elk.stress")
+# The core's directed settings (a prototype): edge struts tilted towards the flow, a one-sided
+# gap along it, and box repulsion with ellipse cores 1.25 times the box's corners.
+DIRECTED = {"flow_tilt": 2.0, "flow_gap": 16.0, "box_repulsion": 1.0, "box_repulsion_scale": 1.25}
+DIRECTED_LIGHT = DIRECTED | {"flow_tilt": 1.0, "flow_gap": 4.0}
+# label: (registered Mermaid layout, graph-draw settings or None)
+MERMAID_LAYOUTS: dict[str, tuple[str, dict[str, float] | None]] = {
+    "graph-draw": ("graph-draw", None),
+    "graph-draw.directed": ("graph-draw", DIRECTED),
+    "graph-draw.directed-light": ("graph-draw", DIRECTED_LIGHT),
+    **{name: (name, None) for name in ("dagre", "elk", "layered", "elk.stress")},
+}
+
+
+def _gd_settings(settings: dict[str, float]) -> str:
+    # flow_angle 270: top to bottom in Graphviz's coordinates, y up; braces doubled for format()
+    text = json.dumps(settings | {"flow_angle": 270.0})
+    return "-Ggd_settings=" + text.replace("{", "{{").replace("}", "}}")
+
+
 GRAPHVIZ_LAYOUTS = {
     "dot": ("dot", []),
+    "graphdraw.directed": ("dot", ["-Kgraphdraw", "-Gstart=0", _gd_settings(DIRECTED)]),
+    "graphdraw.directed-light": ("dot", ["-Kgraphdraw", "-Gstart=0", _gd_settings(DIRECTED_LIGHT)]),
     "neato-prism": ("neato", ["-Goverlap=prism", "-Gstart=0"]),
     "sfdp-prism": ("sfdp", ["-Goverlap=prism", "-Gstart=0"]),
 }
@@ -223,6 +245,13 @@ def _measure(item: tuple[dict[str, Any], str, dict[str, Any]]) -> dict[str, Any]
     return row
 
 
+def _angle(d: dict[str, Any]) -> float:
+    """The diagram's declared direction as graph-draw's flow_angle: in SVG coordinates (y down),
+    degrees counter-clockwise from +x as the core reads them, so top to bottom is 90."""
+    dx, dy = d.get("direction", DOWN)
+    return math.degrees(math.atan2(dy, dx)) % 360
+
+
 @app.command(help="Draw every graph with every layout and score it (docs/flow/runs.csv).")
 def run(
     procs: Annotated[int, typer.Option("-j", "--jobs", min=1)] = 6,
@@ -231,17 +260,18 @@ def run(
 ) -> None:
     gs = graphs()[::limit]
     byname = {d["name"]: d for d in gs}
-    work = [
-        {"id": f"{d['name']}|{lay}", "text": d["mermaid"], "layout": lay}
+    work: list[dict[str, Any]] = [
+        {"id": f"{d['name']}|{label}", "text": d["mermaid"], "layout": layout, "label": label}
+        | ({"config": {"graphDraw": {"settings": settings | {"flow_angle": _angle(d)}}}} if settings else {})
         for d in gs
-        for lay in MERMAID_LAYOUTS
+        for label, (layout, settings) in MERMAID_LAYOUTS.items()
     ]
     gwork = [{"graph": d["name"], "algo": a, "text": d["dot"], "prefix": str(graphviz)}
              for d in gs if d["dot"] for a in GRAPHVIZ_LAYOUTS]  # fmt: skip
     typer.echo(f"{len(gs)} graphs, {len(work)} Mermaid renders, {len(gwork)} Graphviz layouts")
     t0 = time.perf_counter()
     results = {r["id"]: r for r in mm.render(work, procs)}
-    items = [(byname[w["id"].rsplit("|", 1)[0]], w["layout"], results.get(w["id"], {"error": "no result"}))
+    items = [(byname[w["id"].rsplit("|", 1)[0]], w["label"], results.get(w["id"], {"error": "no result"}))
              for w in work]  # fmt: skip
     with ProcessPoolExecutor(min(12, sized.CPUS)) as pool:
         items += [

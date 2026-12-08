@@ -28,7 +28,7 @@ Both are registered metrics, `flow` (R; details θ̄ and backward share) and `ba
 - **Through Mermaid (headless Chrome):** dagre, ELK, layered and elk.stress, plus graph-draw's Mermaid loader.
 - **Through native Graphviz 16.1.2:** dot, plus neato and sfdp with `overlap=prism`.
 
-It scores each drawing: 589 graphs, 4,535 drawings, 0 errors. Medians:
+It scores each drawing: 589 graphs, 4,535 drawings, 0 errors (Dec 2; the rerun with graph-draw's directed settings, below, adds 2,238 more). Medians:
 
 | | dot | ELK | layered | dagre | graph-draw | neato | sfdp | elk.stress |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -47,7 +47,7 @@ Full tables, with excess, progress, drift and the diagram scores: [`tables.md`](
 - **R separates them where the backward share can't.** dot and ELK score about 0.6 on Rome DAGs, layered 0.54 and dagre 0.36. dagre's drawings are wide, with long slanting arcs (and a median 51 edges through boxes). R ranks the four the way their pictures read.
 - **The undirected layouts sit at the noise floor.** graph-draw, neato, sfdp and elk.stress all score R ≈ 0.08 on Rome DAGs, which is what arcs pointing at random give (√(π/4m) ≈ 0.10). About 40% of arcs point back. On these graphs undirected layouts carry no direction at all, so a directed variant starts from zero.
 - **Small diagrams flatter undirected layouts.** On Mermaid's examples (a median 5 arcs), elk.stress scores 0.65 with no arc pointing back. The flow is there, but at 75° to the declared direction (progress 0.20), and the measure is meant to credit it anyway. graph-draw scores 0.41, with 17% pointing back, and does worse than dagre on 28 of 29 examples. Its mirror-image choice gives it a better down share (75%) than its coherence suggests.
-- **The measures mostly agree.** Over 1,945 drawings (the Rome DAGs and the examples), Spearman correlations are: R against backward share −0.89, against progress 0.89, against the old down share 0.77. The down share differs most because it rewards an arc for dropping 2 px across a long horizontal run.
+- **The measures mostly agree.** Over 1,945 drawings (the Rome DAGs and the examples), Spearman correlations are: R against backward share −0.89, against progress 0.89, against the old down share 0.77. With the directed drawings added (2,903), they are −0.77, 0.96 and 0.71: those drawings' arcs agree as well as dot's, but are steeper. The down share differs most because it rewards an arc for dropping 2 px across a long horizontal run.
 
 ## For the directed variant
 
@@ -96,8 +96,41 @@ The Rust core now takes directed input (Dec 7, 2026). These are prototype settin
 
 ![Rome DAGs and trees drawn with the tilt, the flow gap and box repulsion](combined-cases.png)
 
+### Through Mermaid and Graphviz
+
+The full study runs both settings through the hosts' own pipelines (Dec 8, 2026):
+- **Mermaid:** the graph-draw loader, with the settings in `graphDraw.settings` and `flow_angle` from the diagram's direction.
+- **Graphviz:** the engine, `-Kgraphdraw` with `gd_settings`. It now passes each edge tail to head, which doesn't change undirected layouts.
+
+That's 589 graphs and 6,773 drawings, with 0 errors. "Directed" is tilt 2, gap 16 and repulsion 1 at 1.25×. "Light" is tilt 1 and gap 4. Medians, with full tables in [`tables.md`](tables.md):
+
+| | Rome DAGs: coherence | crossings | edges through boxes | Rome, random arcs: coherence | backward | trees: coherence |
+|---|---:|---:|---:|---:|---:|---:|
+| Graphviz engine, directed | **0.81** | 29 | 34 | **0.69** | 4% | **0.87** |
+| Mermaid loader, directed | 0.77 | 27 | 57 | 0.65 | 5% | 0.83 |
+| Graphviz engine, light | 0.70 | 21 | 22 | 0.60 | 8% | 0.83 |
+| Mermaid loader, light | 0.66 | **17** | 38 | 0.56 | 8% | 0.79 |
+| dot | 0.60 | 46 | **0** | 0.67 | **2%** | 0.83 |
+| ELK | 0.61 | 98 | **0** | 0.59 | **2%** | 0.73 |
+| graph-draw, undirected | 0.08 | 11 | 14 | 0.10 | 39% | 0.13 |
+
+- **Flow:** in both hosts, the directed setting beats every layered layout on coherence for Rome DAGs, classic DAGs, trees and Mermaid's examples. It leaves no arc pointing back on any DAG, and drift is 1–3°.
+  - **With cycles:** it's level with dot on coherence (0.69 against 0.67), but 4% of arcs point back against dot's 2%.
+  - **Classic graphs with random arcs:** it trails, at 0.57 against 0.68, with 9% pointing back.
+- **Crossings, with the hosts' own edge routing:**
+  - On Rome DAGs, about 60% of dot's (27–29 against 46) and under a third of ELK's.
+  - The light setting gets to 17–21.
+  - The means tell the same story: 41–42 against dot's 72 and ELK's 143.
+- **The cost is edges through boxes.**
+  - dot and ELK route around boxes, so they have 0. graph-draw draws straight lines, and a long arc down the flow passes over the boxes in the layers between.
+  - The directed setting has a median 34 (Graphviz) or 57 (Mermaid), against 14 undirected.
+  - The light setting has fewer, at 22 and 38.
+  - This is the next problem. Possible fixes are routing around boxes, or drawing long arcs with more room.
+- **Mermaid's examples:** coherence is 0.78, above ELK's 0.75, with none pointing back. Undirected graph-draw scored 0.41 with 17% pointing back.
+- **Time:** a median 0.23 s per Rome graph in the engine and 0.50 s in Mermaid, against 0.32 s undirected.
+
 **Still to do:**
-- Run the full study through Mermaid's and Graphviz's own pipelines, with their edge routing.
+- Deal with edges through boxes.
 - Add a `directed` preset to carry these settings.
 - Write Rust tests for the settings.
 - Port to the Lua core and the Python reference, if the study bears the settings out.
@@ -105,7 +138,7 @@ The Rust core now takes directed input (Dec 7, 2026). These are prototype settin
 ## Reproducing
 
 ```bash
-uv run python analysis/flow.py run        # 4,535 drawings, about 17 minutes
+uv run python analysis/flow.py run        # 6,773 drawings, about 22 minutes
 uv run python analysis/flow.py analyse > docs/flow/tables.md
 ```
 
