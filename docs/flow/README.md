@@ -59,6 +59,49 @@ The targets this sets for unbalanced struts:
 
 The layered layouts' coherence is not the ceiling: their arcs slant to make room in each layer. A force-directed drawing whose arcs all point the same way could score higher, at a cost in area.
 
+## A prototype in the core
+
+The Rust core now takes directed input (Dec 7, 2026). These are prototype settings: they're in the core only, they're off by default, and default layouts are unchanged. Each given edge (a, b) is read as the arc a → b. Coarsening keeps each coarse edge's net share s of its fine arcs. Once the coarsest graph is drawn, its arcs' mean direction d is fixed, turned to `flow_angle` if that's set. Every finer level then uses three settings:
+
+- **`flow_tilt` t:** each edge strut lies along unit(u − t·s·d) instead of the edge's direction u, so it leans towards the flow.
+  - **What it fixes:** it asks for a position, with the head straight below the tail.
+  - **What it costs:** it crowds siblings, and only box heights count.
+- **`flow_gap`:** a one-sided bound along d. Each arc's head must be at least one edge length plus the two boxes' half-extents along d ahead of its tail. Where it isn't, both boxes are pushed apart along d, with this weight times s.
+  - **What it is:** a penalty version of DiG-CoLa's separation constraints.
+  - **On its own:** no arc points back and crossings are about dot's, but the drawings come out wide, and trees turn into arches.
+- **`box_repulsion`:** each box has a core, the ellipse through its corners, scaled by `box_repulsion_scale`.
+  - **How it pushes:** while the cores of two boxes that aren't joined by an edge overlap, they are pushed apart by one edge length. Beyond that, the push falls off to 0 at `box_repulsion_reach` edge lengths.
+  - **What it does:** it opens room side by side and cuts crossings, at some cost in flow.
+
+**Tried and removed:** a rank-weighted line pull (vertices pulled along d towards their longest-path layer), a stretch, local pressure, a cone tilt and a dead zone. None helped on top of the settings above.
+
+**How it was scored:** medians over the 225 Rome DAGs, with the diagram preset, labels sized as in the Mermaid study, `flow_angle` 90° and one seed. The new [spacing measure](../../src/graph_draw/metrics/spacing.py) gives the gaps, in line heights. Crossings are counted on straight lines between box centres, with dot's positions scored the same way, so dot's 48 here differs from the 46 above.
+
+| | coherence | backward | crossings (mean) | area | edge-length variation | gap side by side |
+|---|---:|---:|---:|---:|---:|---:|
+| *dot* | *0.60* | *0%* | *48 (73)* | *5.5* | *0.87* | *1.19* |
+| tilt 2, repulsion 1 | 0.61 | 6.5% | 19 (29) | 5.8 | 0.36 | 0.57 |
+| gap 16, repulsion 1 | 0.75 | 0% | 55 (78) | 8.7 | 0.29 | 1.62 |
+| tilt 1, gap 4, repulsion 1 at 1.25× | 0.68 | 1.1% | 33 (44) | 7.1 | 0.34 | 1.13 |
+| **tilt 2, gap 16, repulsion 1 at 1.25×** | **0.80** | **0%** | 48 (68) | 7.4 | 0.35 | 1.09 |
+
+- **The full combination against dot:**
+  - **Even:** no arc points back, median crossings are the same, and the gap side by side is close.
+  - **Better:** coherence is 0.80 against 0.60, and edge lengths are far more even.
+  - **Worse:** area.
+  - **By size:** crossings per size band (10–110 vertices) are 2 / 21 / 66 / 118 / 151 against dot's 2 / 22 / 72 / 120 / 191.
+- **With random arcs (cycles):** coherence is 0.69, with 4.1% pointing back and 33 crossings, against dot's 0.67, 2.1% and 30.
+- **Trees:** the tilt brings back the top-down shape that the gap alone loses. Coherence is 0.855, against 0.77 with the gap alone.
+- **Tilt 1, gap 4:** a middle setting. It has about two-thirds of dot's crossings, and about 1% of arcs point back.
+
+![Rome DAGs and trees drawn with the tilt, the flow gap and box repulsion](combined-cases.png)
+
+**Still to do:**
+- Run the full study through Mermaid's and Graphviz's own pipelines, with their edge routing.
+- Add a `directed` preset to carry these settings.
+- Write Rust tests for the settings.
+- Port to the Lua core and the Python reference, if the study bears the settings out.
+
 ## Reproducing
 
 ```bash

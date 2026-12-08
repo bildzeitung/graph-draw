@@ -5,7 +5,7 @@ use crate::Error;
 use crate::coarsen::{Level, NONE, build_hierarchy};
 use crate::config::Config;
 use crate::discs::{disc_radii, edge_lengths as disc_edge_lengths, leaf_hubs, place_on_rings, room, sized_disc_radii};
-use crate::geom::{P, centre, count_crossings, median, neighbour_of_neighbour_pairs};
+use crate::geom::{P, centre, count_crossings, median, neighbour_of_neighbour_pairs, norm, sub};
 use crate::interp::interpolate;
 use crate::rng::Rng;
 use crate::sizes::{core_gap, edge_gaps, level_halves, separate};
@@ -68,6 +68,8 @@ fn smooth_level(
     half: Option<&[P]>,
     contact_len: Option<f64>,
     (nn_len, c_len): (f64, f64),
+    tilt: Option<&[P]>,
+    gap: Option<&[P]>,
 ) -> Vec<P> {
     let struts = neighbour_of_neighbour_pairs(n, edges);
     let s = Smooth {
@@ -82,8 +84,48 @@ fn smooth_level(
         edge_lengths,
         half,
         contact: (contact_len.unwrap_or(cfg.contact_gap * edge_len), cfg.contact_weight),
+        edge_tilt: tilt,
+        edge_gap: gap,
+        repulsion: (cfg.box_repulsion > 0.0).then_some((
+            cfg.box_repulsion,
+            cfg.box_repulsion_reach,
+            cfg.box_repulsion_scale,
+        )),
     };
     smooth(pos, edges, &s, rng)
+}
+
+/// The arcs' mean unit vector; edge k (i < j) counts `flow[k]` times as an arc i -> j
+/// (negative: j -> i).
+fn mean_arc(pos: &[P], edges: &[[usize; 2]], flow: &[f64]) -> P {
+    let mut w = [0.0; 2];
+    for (&[i, j], &f) in edges.iter().zip(flow) {
+        let d = sub(pos[j], pos[i]);
+        let len = norm(d);
+        if len > 0.0 {
+            w[0] += f * d[0] / len;
+            w[1] += f * d[1] / len;
+        }
+    }
+    w
+}
+
+/// Turn the drawing about the origin so its arcs' mean direction points at `angle` degrees.
+pub fn turn_flow(pos: &mut [P], edges: &[[usize; 2]], flow: &[f64], angle: f64) {
+    let w = mean_arc(pos, edges, flow);
+    if norm(w) == 0.0 {
+        return;
+    }
+    let turn = angle.to_radians() - libm::atan2(w[1], w[0]);
+    let (sin, cos) = (libm::sin(turn), libm::cos(turn));
+    for p in pos.iter_mut() {
+        *p = [cos * p[0] - sin * p[1], sin * p[0] + cos * p[1]];
+    }
+}
+
+/// Per edge: `amount` (`flow_tilt` or `flow_gap`) times its net share of arcs times the direction d.
+fn tilts(level: &Level, amount: f64, d: P) -> Vec<P> {
+    level.flow_share().into_iter().map(|s| [amount * s * d[0], amount * s * d[1]]).collect()
 }
 
 /// Lay out a simple connected graph; with restarts, the best of several (fewest crossings x area).
@@ -143,6 +185,7 @@ pub fn layout_once(
     let halves = sizes.map(|s| level_halves(&levels, s));
     let top = levels.len() - 1;
     let mut pos: Vec<P> = Vec::new();
+    let mut flow_dir: Option<P> = None;
     for k in (0..=top).rev() {
         let level = &levels[k];
         let edge_len = lengths[k];
@@ -154,6 +197,8 @@ pub fn layout_once(
             pos = interpolate(level, &pos, edge_len, rng);
         }
         let half = halves.as_ref().map(|h| h[k].as_slice());
+        let tilt: Option<Vec<P>> = flow_dir.filter(|_| cfg.flow_tilt > 0.0).map(|d| tilts(level, cfg.flow_tilt, d));
+        let gap: Option<Vec<P>> = flow_dir.filter(|_| cfg.flow_gap > 0.0).map(|d| tilts(level, cfg.flow_gap, d));
         let hub_of = if cfg.leaf_discs { leaf_hubs(level.n, &level.edges) } else { vec![NONE; level.n] };
         if hub_of.iter().any(|&h| h != NONE) {
             // Leaf discs: smooth the vertices that are not leaves, then put the leaves on rings.
@@ -170,12 +215,12 @@ pub fn layout_once(
             for (i, &v) in core.iter().enumerate() {
                 index[v] = i;
             }
-            let core_edges: Vec<[usize; 2]> = level
-                .edges
-                .iter()
-                .filter(|&&[a, b]| index[a] != NONE && index[b] != NONE)
-                .map(|&[a, b]| [index[a], index[b]])
-                .collect();
+            let kept: Vec<usize> =
+                (0..level.edges.len()).filter(|&e| level.edges[e].iter().all(|&v| index[v] != NONE)).collect();
+            let core_edges: Vec<[usize; 2]> =
+                kept.iter().map(|&e| [index[level.edges[e][0]], index[level.edges[e][1]]]).collect();
+            let core_tilt: Option<Vec<P>> = tilt.as_ref().map(|t| kept.iter().map(|&e| t[e]).collect());
+            let core_gap_vecs: Option<Vec<P>> = gap.as_ref().map(|t| kept.iter().map(|&e| t[e]).collect());
             let extra: Vec<f64> = core.iter().map(|&v| extra_all[v]).collect();
             let lens = disc_edge_lengths(core.len(), &core_edges, &extra, edge_len);
             let core_half: Option<Vec<P>> = half.map(|h| core.iter().map(|&v| h[v]).collect());
@@ -193,6 +238,8 @@ pub fn layout_once(
                 core_half.as_deref(),
                 None,
                 (nn_len, c_len),
+                core_tilt.as_deref(),
+                core_gap_vecs.as_deref(),
             );
             for (&v, p) in core.iter().zip(core_pos) {
                 pos[v] = p;
@@ -218,10 +265,28 @@ pub fn layout_once(
                 half,
                 None,
                 (nn_len, c_len),
+                tilt.as_deref(),
+                gap.as_deref(),
             );
+        }
+        if k == top
+            && let Some(angle) = cfg.flow_angle
+        {
+            turn_flow(&mut pos, &level.edges, &level.flow, angle);
+        }
+        if k == top && (cfg.flow_tilt > 0.0 || cfg.flow_gap > 0.0) {
+            // the coarsest drawing settles the direction every finer level leans towards
+            let w = mean_arc(&pos, &level.edges, &level.flow);
+            let len = norm(w);
+            if len > 0.0 {
+                flow_dir = Some([w[0] / len, w[1] / len]);
+            }
         }
     }
     let fine_edges = &levels[0].edges;
+    let fine_tilt: Option<Vec<P>> =
+        flow_dir.filter(|_| cfg.flow_tilt > 0.0).map(|d| tilts(&levels[0], cfg.flow_tilt, d));
+    let fine_gap: Option<Vec<P>> = flow_dir.filter(|_| cfg.flow_gap > 0.0).map(|d| tilts(&levels[0], cfg.flow_gap, d));
     if let (Some(h), true) = (&halves, cfg.even_edges > 0) {
         // Even out edge gaps (5.2.1): smooth the finest level again, each edge strut aiming at the
         // median gap drawn, rescaled each round by median / its gap.
@@ -248,6 +313,8 @@ pub fn layout_once(
                 Some(&h[0]),
                 Some(cfg.contact_gap * base),
                 (nn0, cfg.centroid_factor * base),
+                fine_tilt.as_deref(),
+                fine_gap.as_deref(),
             );
             target = Some(t);
         }

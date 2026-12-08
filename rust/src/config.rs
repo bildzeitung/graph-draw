@@ -42,6 +42,33 @@ pub struct Config {
     pub small_strut_factor: f64,
     /// The port is deterministic: no seed means seed 0.
     pub seed: Option<u64>,
+    /// Directed input (research program 5.2, a prototype; the core only): with `flow_angle`,
+    /// `flow_tilt` or `flow_gap` set, each given edge (a, b) is the arc a -> b, and a coarse
+    /// edge stands for its fine arcs' net share. Unset (default): undirected.
+    ///
+    /// After the coarsest graph is laid out, turn the drawing so its arcs' mean direction
+    /// points this way (degrees, counter-clockwise from +x). None: leave it.
+    pub flow_angle: Option<f64>,
+    /// With directed input: after the coarsest graph is laid out, its arcs' mean direction d
+    /// (or `flow_angle`) is fixed, and on every finer level each edge strut lies along
+    /// unit(u + t s d) rather than its edge's direction u, where s is the edge's net share of
+    /// arcs and t this value: struts lean towards the flow. 0 (default): no tilt.
+    pub flow_tilt: f64,
+    /// With directed input and a direction d (from the coarsest level, as for `flow_tilt`): on
+    /// every finer level, each arc's head must be at least one edge strut length plus the two
+    /// boxes' half-extents ahead of its tail along d; where it isn't, both are pushed apart along
+    /// d with this weight (times the edge's net share of arcs). Nothing acts across d, and nothing
+    /// acts on arcs already far enough ahead. 0 (default): none.
+    pub flow_gap: f64,
+    /// With sizes: box repulsion's weight per pair (a prototype). Each box's core is the ellipse
+    /// through its corners; boxes push apart by one edge strut length where cores overlap, and
+    /// beyond by L/(L + gap), fading to 0 at `box_repulsion_reach`. Boxes joined by an edge are
+    /// left to their strut. 0 (default): none.
+    pub box_repulsion: f64,
+    /// How far box repulsion reaches beyond the cores, in edge strut lengths.
+    pub box_repulsion_reach: f64,
+    /// Box repulsion's core: the ellipse through each box's corners, scaled by this.
+    pub box_repulsion_scale: f64,
     // Not ported: accepted at their defaults only.
     pub matching: String,
     pub strut_sampling: String,
@@ -90,6 +117,12 @@ impl Default for Config {
             small_vertices: 0,
             small_strut_factor: 4.0,
             seed: None,
+            flow_angle: None,
+            flow_tilt: 0.0,
+            flow_gap: 0.0,
+            box_repulsion: 0.0,
+            box_repulsion_reach: 2.0,
+            box_repulsion_scale: 1.0,
             matching: "lightest".into(),
             strut_sampling: "all".into(),
             strut_alpha: 1.0,
@@ -201,6 +234,24 @@ impl Config {
             if !(v.is_finite() && v >= 0.0) {
                 return bad(format!("{name} must be a finite number >= 0"));
             }
+        }
+        if !(self.flow_tilt.is_finite() && self.flow_tilt >= 0.0) {
+            return bad("flow_tilt must be a number >= 0".into());
+        }
+        if !(self.flow_gap.is_finite() && self.flow_gap >= 0.0) {
+            return bad("flow_gap must be a number >= 0".into());
+        }
+        if !(self.box_repulsion.is_finite() && self.box_repulsion >= 0.0) {
+            return bad("box_repulsion must be a number >= 0".into());
+        }
+        if !(self.box_repulsion_reach.is_finite() && self.box_repulsion_reach > 0.0) {
+            return bad("box_repulsion_reach must be a number > 0".into());
+        }
+        if !(self.box_repulsion_scale.is_finite() && self.box_repulsion_scale > 0.0) {
+            return bad("box_repulsion_scale must be a number > 0".into());
+        }
+        if self.flow_angle.is_some_and(|a| !a.is_finite()) {
+            return bad("flow_angle must be a finite number of degrees".into());
         }
         if self.coarsest_size < 2 {
             return bad("coarsest_size must be >= 2".into());

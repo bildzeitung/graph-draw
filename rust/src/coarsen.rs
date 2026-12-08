@@ -19,14 +19,57 @@ pub struct Level {
     pub coarse_of: Option<Vec<usize>>,
     /// With pruning: the hub each leaf merged into, else NONE.
     pub hub_of: Option<Vec<usize>>,
+    /// Per edge: the original arcs it stands for pointing i -> j, less those pointing j -> i.
+    pub flow: Vec<f64>,
+    /// Per edge: the original arcs it stands for.
+    pub arcs: Vec<f64>,
 }
 
-fn coarse_edges(edges: &[[usize; 2]], coarse_of: &[usize]) -> Vec<[usize; 2]> {
-    let mapped: Vec<[usize; 2]> = edges.iter().map(|&[a, b]| [coarse_of[a], coarse_of[b]]).collect();
-    let mut e: Vec<[usize; 2]> = orient(&mapped).into_iter().filter(|p| p[0] != p[1]).collect();
-    e.sort_unstable();
-    e.dedup();
-    e
+impl Level {
+    /// Each edge's net share of arcs pointing i -> j, -1 to 1.
+    pub fn flow_share(&self) -> Vec<f64> {
+        self.flow.iter().zip(&self.arcs).map(|(f, a)| if *a > 0.0 { f / a } else { 0.0 }).collect()
+    }
+}
+
+/// The finest level: each edge once, ordered (i < j), with +1 flow if given as (i, j), -1 if as (j, i).
+pub fn finest_level(n: usize, edges: &[[usize; 2]]) -> Level {
+    let flow = edges.iter().map(|&[a, b]| if a <= b { 1.0 } else { -1.0 }).collect();
+    Level {
+        n,
+        edges: orient(edges),
+        weights: vec![1.0; n],
+        coarse_of: None,
+        hub_of: None,
+        flow,
+        arcs: vec![1.0; edges.len()],
+    }
+}
+
+/// The coarse graph's edges (sorted, ordered i < j), each with the flow and arcs it merges.
+fn coarse_edges(level: &Level, coarse_of: &[usize]) -> (Vec<[usize; 2]>, Vec<f64>, Vec<f64>) {
+    let mut mapped: Vec<([usize; 2], f64, f64)> = Vec::with_capacity(level.edges.len());
+    for (k, &[a, b]) in level.edges.iter().enumerate() {
+        let (ca, cb) = (coarse_of[a], coarse_of[b]);
+        if ca == cb {
+            continue;
+        }
+        let (e, sign) = if ca < cb { ([ca, cb], 1.0) } else { ([cb, ca], -1.0) };
+        mapped.push((e, sign * level.flow[k], level.arcs[k]));
+    }
+    mapped.sort_unstable_by_key(|x| x.0);
+    let (mut edges, mut flow, mut arcs) = (Vec::new(), Vec::new(), Vec::new());
+    for (e, f, a) in mapped {
+        if edges.last() == Some(&e) {
+            *flow.last_mut().unwrap() += f;
+            *arcs.last_mut().unwrap() += a;
+        } else {
+            edges.push(e);
+            flow.push(f);
+            arcs.push(a);
+        }
+    }
+    (edges, flow, arcs)
 }
 
 /// Collapse a maximal matching of `level` into a coarser graph, setting `level.coarse_of`.
@@ -118,9 +161,9 @@ pub fn coarsen(level: &mut Level, rng: &mut Rng, prune: bool) -> Level {
             }
         }
     }
-    let edges = coarse_edges(&level.edges, &coarse_of);
+    let (edges, flow, arcs) = coarse_edges(level, &coarse_of);
     level.coarse_of = Some(coarse_of);
-    Level { n: nc, edges, weights: coarse_w, coarse_of: None, hub_of: None }
+    Level { n: nc, edges, weights: coarse_w, coarse_of: None, hub_of: None, flow, arcs }
 }
 
 /// Pairs of unmatched vertices with a common neighbour, each vertex in one pair at most
@@ -173,7 +216,7 @@ fn two_hop_pairs(adj: &[Vec<usize>], coarse_of: &[usize], nc: usize, rng: &mut R
 
 /// Coarsen until a graph has fewer than `coarsest_size` vertices: `[G_1, ..., G_n]`, finest first.
 pub fn build_hierarchy(n: usize, edges: &[[usize; 2]], coarsest_size: usize, rng: &mut Rng, prune: bool) -> Vec<Level> {
-    let mut levels = vec![Level { n, edges: orient(edges), weights: vec![1.0; n], coarse_of: None, hub_of: None }];
+    let mut levels = vec![finest_level(n, edges)];
     while levels.last().unwrap().n >= coarsest_size {
         let last = levels.last_mut().unwrap();
         let next = coarsen(last, rng, prune);
