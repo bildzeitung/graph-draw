@@ -8,7 +8,7 @@ The program has five pillars: future work proposed in the thesis, improvements s
 
 ## Overview
 
-Twenty-seven workstreams: five from the thesis, ten from experiments (two added after Dr. Benson's extensions were tested), six from the state of the art and six on integration with diagram tools. Effort is a rough guess: S is a day or less, M a few days, L a week or more.
+Thirty-one workstreams: five from the thesis, ten from experiments (two added after Dr. Benson's extensions were tested), nine from the state of the art and seven on integration with diagram tools. Effort is a rough guess: S is a day or less, M a few days, L a week or more.
 
 | ID | Workstream | Question it answers | First experiment | Effort | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Twenty-seven workstreams: five from the thesis, ten from experiments (two added 
 | 4.7.3 | Extra dimensions | Does laying out in n > 3 dimensions, then collapsing, give better 2D layouts? | `dimensions` 2–8 with PCA projection at each flatten level, then a gradual collapse instead of a hard projection | M | Done |
 | 4.7.4 | Neighbourhood-preserving coarsening | Can coarsening that keeps neighbourhoods together raise ν without losing crossings? | Matchings weighted by shared neighbours (A², Jaccard) against Walshaw's matching and pruning | M | Done |
 | 4.8 | A neighbourhood term | Can a term in the finest level's objective that keeps 2-hop neighbourhoods close raise ν on clustered graphs without losing crossings? | Attraction within 2 hops (or a heavy-tailed kernel on graph distance) alongside the struts, on the tsNET benchmark against tsNET and graph-draw with long-range struts | M | Done (Nov 30, 2026): no. Trades mesh ν for clustered ν |
+| 4.9 | Pivots and resistance distances in the multilevel scheme | Can sparse stress's pivots, or resistance distances, give Walshaw's hierarchy the global layout it lacks, without losing its speed? | Read Onoue (2025); a PivotMDS start at the coarsest level, fixed pivot terms in place of random long-range partners, and resistance distances as their targets, on the tsNET corpus, Rome and the large meshes | M | Not started (scoped Dec 9, 2026) |
 | 5.1 | Portable core | Which language serves WebAssembly, C and Python bindings from one codebase? | Port the algorithm to Rust (or C) with a C ABI and a WASM build; check it against the Python reference on the sample graphs | L | Done (Nov 30, 2026): Rust; same scores, 18–180× faster |
 | 5.2 | Diagram requirements | What must the core add for real diagrams? | Node sizes with overlap removal, groups, deterministic seeds, directed and disconnected inputs, small-graph quality | M | Node sizes, seeds and disconnected input (in the Rust core) done; a direction-free flow measure for directed input (Dec 2, 2026); directed input in the core, a prototype that leads the Graphviz rankings with edges routed (Dec 8, 2026) |
 | 5.2.1 | Even edge lengths | Can size-aware edges be as even as fcose's? | Finest-level options against the `diagram` preset's gap_cv (0.44 against fcose's 0.30) | S | Done |
@@ -223,6 +224,7 @@ Three things changed. Stress minimisation became the quality reference and got f
 | [SmartGD](https://arxiv.org/abs/2206.06434) and [DeepGD](https://arxiv.org/abs/2106.15347) (Wang et al.) | 2021–2023 | Learned layouts: a graph neural network (DeepGD) and a GAN (SmartGD) trained to optimise aesthetics, including crossings and crossing angle | Exploratory: a learned initial layout or interpolation step |
 | [(SGD)²](https://arxiv.org/abs/2112.01571) (Ahmed et al.) | IEEE TVCG, 2022 | Several readability criteria at once via SGD and automatic differentiation: stress, neighbourhood preservation, angular resolution, and others | A finest-level refinement pass; a source of differentiable quality criteria (2.6) |
 | [DRGraph](https://arxiv.org/abs/2008.07799) (Zhu et al.) | IEEE TVCG, 2021 | Sparse distance matrix, negative sampling and a multilevel scheme; linear time and memory, millions of nodes | Closest multilevel relative; a direct comparison baseline |
+| [Resistance-distance stress](https://arxiv.org/abs/2512.21901) (Onoue) | arXiv, Dec 2025; PacificVis 2026 (TVCG journal track) | Stress with resistance distances, from the graph Laplacian, as targets instead of shortest paths. Its algorithm, Omega, pairs a fast resistance-distance embedding with SGD on randomly sampled pairs in O(\|E\|) time, and reports random sampling as more robust than pivots, with better neighbourhood and cluster preservation | Targets for long-range struts, and a test of pivots against random partners (4.9) |
 | [Stress by SGD](https://arxiv.org/abs/1710.04626) (Zheng, Pawar, Goodman) | IEEE TVCG, 2019 | Minimises stress one vertex pair at a time; robust to poor initialisation. [Börsig et al.](https://arxiv.org/abs/2008.10376) (GD 2020) found layouts no better than majorization, but the method simpler and more robust | Candidate inner solver or refinement (2.3); stress as an evaluation metric |
 | [tsNET](https://webspace.science.uu.nl/~telea001/uploads/PAPERS/EuroVis17/paper.pdf) (Kruiger et al.) | EuroVis, 2017 | t-SNE applied to shortest-path distances; best neighbourhood preservation among the eight methods it was compared with | Defines the neighbourhood-preservation metric used in later work |
 | [Sparse stress](https://arxiv.org/abs/1608.08909) (Ortmann, Klimenta, Brandes) | GD 2016; JGAA, 2017 | Stress restricted to neighbourhoods plus pivot-based long-range terms, in the spirit of Barnes–Hut; O(nk) memory for k pivots | Makes stress affordable as a metric on the large graphs |
@@ -293,6 +295,23 @@ The question is whether a term in the finest level's objective can do the same w
 **Measure:** ν, crossings and stress on the tsNET benchmark ([`analysis/tsnet.py`](../analysis/tsnet.py)). Success would be ν on CA-GrQc, cage8 and block_2000 closer to tsNET's, with no loss on meshes and crossings no worse than graph-draw with long-range struts.
 
 **Result (Nov 30, 2026): no.** Both candidates are now the option `neighbourhood_mode` (default `"off"`): zero-length elastics between 2-hop pairs, weighted by Jaccard overlap, either constant (`shared`) or under a Student-t kernel on drawn distance (`kernel`). Every setting raises ν on the clustered graphs (CA-GrQc 0.15 → 0.18, block_2000 0.24 → 0.30) and lowers it on meshes by as much (grid17 0.89 → 0.83–0.87, bcsstk09 0.94 → 0.89–0.92). Mean ν stays at 0.614–0.623 against 0.623, with 2–10% more crossings. Jaccard overlap is the wrong signal: it is higher on meshes (median 0.25 on grid17) than on the clustered graphs (0.05–0.06). tsNET's own objective started from graph-draw's layout ends where tsNET does: ν 0.627, CA-GrQc 0.37, but stress 0.275, 1.9× the crossings and minutes to an hour per graph. graph-draw and tsNET sit at two ends of one trade, and a blend lands between them. See [`docs/neighbourhood-term/`](neighbourhood-term/README.md).
+
+### 4.9 Pivots and resistance distances in the multilevel scheme
+
+Dr. Maurice Benson wrote on Dec 9, 2026, after catching up on the field. His view: the elastic approach is a good local smoother whose parameters give a spectrum of effects, from LinLog-like clusters to something close to the SGD stress smoothing of Zheng et al. The global problem Walshaw's multilevel scheme addresses has since been taken up by sparse stress, with its pivots (Ortmann, Klimenta and Brandes), improved on by SGD. He pointed to Onoue's resistance-distance stress model as recent related work. Walshaw's scheme is still efficient, and he wonders whether it could be augmented with something like the pivot idea.
+
+What the program has already found bears this out:
+- **The spectrum:** long-range struts with cap sampling separate LFR communities (0.95, against 0.37 for Fruchterman–Reingold) (4.5). A finest-level SGD pass fixes small graphs (Rome regret 2.28 → 1.31) (4.3). Each setting helps one kind of graph and hurts another (meshes in 4.5, trees and leafy graphs in 4.3), so none is a default.
+- **Pivots, in part:** the long-range struts already estimate graph distance from 16 pivots on large levels, but their partners are drawn at random each iteration. Sparse stress instead gives every vertex fixed terms to its nearest pivots, weighted by the vertices each pivot stands for. tsNET* is tsNET started from PivotMDS, and the start edges it ahead: ν 0.673 against 0.669, better on 15 of 20 graphs, and mean stress 0.098 against 0.108 (4.7).
+
+The question is whether pivots, or resistance distances, can supply the global layout that Walshaw's hierarchy gives only coarsely, while the elastics stay the local smoother. Candidates:
+- **A pivot start:** PivotMDS at the coarsest level, or at the first level big enough for it, in place of the current placement. This leaves every finer level unchanged.
+- **Fixed pivot terms:** sparse stress's terms, from each vertex to its pivots, as push-only struts at every level, in place of random long-range partners.
+- **Resistance distances:** as the targets for long-range struts, or for the pivot terms. Onoue reports that random pairs beat pivots for this model, which is a direct test of the previous candidate.
+
+**Measure:** stress and ν on the tsNET corpus, balanced regret on the Rome graphs, crossings and time on the large meshes (fe_ocean, bcsstk31, finan512) and on the trees. Success would be lower stress and higher ν than graph-draw with long-range struts, with no loss on meshes and trees, and layout time within 1.5× of the current defaults.
+
+Not started. Read Onoue first, and ask you which way pivots should enter before any change to the algorithm.
 
 ## Pillar 5: plugging the algorithm into diagram tools
 
