@@ -5,7 +5,7 @@ Each image shows one graph three times, with seed 0. Crossing counts are exact.
 - **Middle:** the best setting found in the [tuning](../tuning/README.md), [iteration](../iterations/README.md) and [coarsening](../coarsening/README.md) studies, on top of the thesis preset. For starOfStars it is the current defaults without leaf discs instead.
 - **Right:** the current defaults: strut factor 32, centroid 0, ω 1.5 raised on pruned levels, pruned coarsening, and leaf discs. They come from the [follow-up](../followup/README.md), [ω](../omega/README.md), [clustering](../clustering/README.md) and [leaf disc](../leafdiscs/README.md) studies, and need no tuning.
 
-A star of stars from [anvaka's library comparison](../../samples/README.md) shows leaf discs at work. Two more images at the end show clusters, from the [clustering](../clustering/README.md) and [long-range](../longrange/README.md) studies.
+A star of stars from [anvaka's library comparison](../../samples/README.md) shows leaf discs at work. Two more images at the end show clusters, from the [clustering](../clustering/README.md) and [long-range](../longrange/README.md) studies. The last image shows labelled boxes with directed edges, drawn through the Graphviz engine, from the [flow study](../flow/README.md).
 
 ## crack: 103,580 → 0 crossings (current defaults: 8)
 
@@ -56,11 +56,19 @@ long_range_samples = 256
 long_range_weight = 64
 ```
 
+## Diagrams: a directed Rome graph through Graphviz
+
+![A Rome graph as a DAG, drawn by dot, by graph-draw's directed setting with straight edges, and by the same layout with routed edges](directed.png)
+
+Labelled boxes, with arcs oriented as a DAG, all drawn at one scale. Unlike the images above, this one shows a setting that is off by default, `DIRECTED` in [`analysis/flow.py`](../../analysis/flow.py): tilt 2, flow gap 16 and box repulsion. dot's drawing is the widest, with long edges routed round its layers. graph-draw's directed setting makes a more compact drawing that flows down, with 27 crossings against dot's 47. With straight edges, though, 28 of them run through a box: the flow packs each layer's boxes side by side. The Graphviz engine now routes edges by default, with neato's router and a 1 pt margin, as described in the [Graphviz study](../graphviz/README.md). Routing takes every edge off the boxes, and the node positions don't change. Bundled edges and a few wide detours add 9 crossings, to 36, still fewer than dot's. On Rome DAGs as a whole the routed directed setting draws a median 45 crossings, against dot's 46.
+
 ## Reproducing
 
 ```bash
 uv run python samples/download_real_world.py crack finan512
 uv run python samples/download_anvaka.py bench_starOfStars
-uv run python analysis/gallery.py              # all seven, about two minutes
+uv run python analysis/gallery.py              # all eight, about two minutes
 uv run python analysis/gallery.py crack tree   # or just some
 ```
+
+The `directed` image needs Graphviz with the graphdraw plugin installed (see [graphviz/README.md](../../graphviz/README.md)), at `~/.local/opt/graphviz-16.1.2` by default.

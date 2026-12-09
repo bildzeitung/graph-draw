@@ -105,7 +105,23 @@ CLUSTERS: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         ],
     ),
 }
-NAMES = [*CASES, *CLUSTERS]
+# Diagram images: labelled boxes with directed edges, through the Graphviz engine
+# (docs/flow/, docs/graphviz/). name -> (graph name from analysis/flow.py, title, [(label, layout)]),
+# where a layout is a key of flow.GRAPHVIZ_LAYOUTS or of STRAIGHT below.
+STRAIGHT = {"graphdraw.directed.straight": ("graphdraw.directed", ["-Gsplines=line"])}
+DIAGRAMS: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
+    "directed": (
+        "rome/grafo2321_38|dag",
+        "A Rome graph as a DAG (38 labelled boxes, 58 arcs), through Graphviz, flowing down",
+        [
+            ("dot", "dot"),
+            ("graph-draw directed, straight edges", "graphdraw.directed.straight"),
+            ("graph-draw directed, routed (the engine's default)", "graphdraw.directed"),
+        ],
+    ),
+}
+DIAGRAM_WIDTH = 2600  # the whole sheet; every panel shares one scale, so box sizes compare
+NAMES = [*CASES, *CLUSTERS, *DIAGRAMS]
 
 
 def render(graph: str, options: dict[str, Any], dense: bool) -> tuple[bytes, int, float]:
@@ -154,6 +170,42 @@ def render_clusters(graph: str, method: str) -> tuple[bytes, str]:
     return buf.getvalue(), f"community {stat}"
 
 
+def render_diagram(graph: str, layout: str) -> tuple[str, str]:
+    import subprocess
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import flow
+    import mermaid
+
+    for name, (base, extra) in STRAIGHT.items():
+        command, args = flow.GRAPHVIZ_LAYOUTS[base]
+        flow.GRAPHVIZ_LAYOUTS[name] = (command, [*args, *extra])
+    text = next(d for d in flow.graphs() if d["name"] == graph)["dot"]
+    prefix = flow.gv.DEFAULT_GRAPHVIZ
+    result = flow._graphviz({"algo": layout, "text": text, "prefix": str(prefix)})
+    if "error" in result:
+        raise RuntimeError(f"{graph} {layout}: {result['error']}")
+    scores = mermaid.score(result, "")
+    command, args = flow.GRAPHVIZ_LAYOUTS[layout]
+    argv = [str(prefix / "bin" / command), "-Tsvg", *(a.format(seed=0) for a in args)]
+    svg = subprocess.run(argv, input=text, capture_output=True, text=True, check=True).stdout
+    caption = (
+        f"{scores['crossings']:,} crossings · {scores['edge_node']} edges through boxes"
+        f" · {result['seconds']:.2f} s"
+    )
+    return svg, caption
+
+
+def _svg_width(svg: str) -> float:
+    import re
+
+    found = re.search(r'<svg[^>]*\swidth="([\d.]+)pt"', svg)
+    if not found:
+        raise ValueError("no width in pt on the svg element")
+    return float(found.group(1))
+
+
 app = typer.Typer(add_completion=False, rich_markup_mode="rich")
 
 
@@ -172,9 +224,14 @@ def main(
     dotted = [n for n in chosen if n in CLUSTERS]
     jobs = [(CASES[n][0], opts, n in DENSE) for n in drawn for _, opts in CASES[n][2]]
     dot_jobs = [(CLUSTERS[n][0], method) for n in dotted for _, method in CLUSTERS[n][2]]
+    diagrams = [n for n in chosen if n in DIAGRAMS]
+    diagram_jobs = [(DIAGRAMS[n][0], layout) for n in diagrams for _, layout in DIAGRAMS[n][2]]
     with ProcessPoolExecutor(6, mp_context=get_context("spawn")) as pool:
         results = list(pool.map(render, *zip(*jobs, strict=True))) if jobs else []
         dots = list(pool.map(render_clusters, *zip(*dot_jobs, strict=True))) if dot_jobs else []
+        drawn_diagrams = (
+            list(pool.map(render_diagram, *zip(*diagram_jobs, strict=True))) if diagram_jobs else []
+        )
     captions = [(png, f"{crossings:,} crossings · {seconds:.1f} s") for png, crossings, seconds in results]
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 18)
@@ -195,6 +252,40 @@ def main(
             draw.text((x0, 34), label, fill="#333", font=small)
             draw.text((x0, 54), caption, fill="#777", font=small)
             sheet.paste(Image.open(io.BytesIO(png)), (x0, head + 4))
+        sheet.save(out / f"{name}.png")
+        typer.echo(f"wrote {out / f'{name}.png'}")
+    import cairosvg
+
+    it = iter(drawn_diagrams)
+    for name in diagrams:
+        _, title, layouts = DIAGRAMS[name]
+        svgs = [(label, *next(it)) for label, _ in layouts]
+        # cairosvg draws 1 pt as 4/3 px
+        scale = 0.75 * (DIAGRAM_WIDTH - 10 * (len(svgs) + 1)) / sum(_svg_width(svg) for _, svg, _ in svgs)
+        panels = [
+            (
+                label,
+                Image.open(
+                    io.BytesIO(
+                        cairosvg.svg2png(bytestring=svg.encode(), scale=scale, background_color="white")
+                    )
+                ),
+                caption,
+            )
+            for label, svg, caption in svgs
+        ]
+        height = max(img.height for _, img, _ in panels)
+        sheet = Image.new(
+            "RGB", (sum(img.width + 10 for _, img, _ in panels) + 10, height + head + 10), "white"
+        )
+        draw = ImageDraw.Draw(sheet)
+        draw.text((10, 8), title, fill="black", font=font)
+        x0 = 10
+        for label, img, caption in panels:
+            draw.text((x0, 34), label, fill="#333", font=small)
+            draw.text((x0, 54), caption, fill="#777", font=small)
+            sheet.paste(img, (x0, head + 4 + height - img.height))
+            x0 += img.width + 10
         sheet.save(out / f"{name}.png")
         typer.echo(f"wrote {out / f'{name}.png'}")
 
