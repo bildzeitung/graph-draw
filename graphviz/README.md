@@ -17,9 +17,10 @@ On 285 graphs of labelled boxes its drawings score better than neato's, sfdp's, 
 | `gd_gap` | space wanted between the boxes of adjacent nodes, in inches (default 0.5) |
 | `gd_settings` | any other graph-draw setting, as a JSON object: `gd_settings="{\"restarts\": 4}"` |
 | `start` | the seed, an integer (default 0); the same seed gives the same layout everywhere |
-| `splines` | edges are routed as neato routes them: straight by default, or `true`, `polyline`, `ortho`, `curved` |
+| `splines` | edges are routed as neato routes them: `true` (round the boxes), `line`, `polyline`, `ortho`, `curved`. Unset: `true` for graphs of at most 600 nodes and edges together, `line` above that, since routing takes minutes at a thousand nodes |
+| `esep` | the room neato's router keeps round each box: `+1` point by default (neato's own `+3.2` would make it give up and draw straight lines) |
 
-Node sizes come from Graphviz (`label`, `shape`, `width`, `height`, `fixedsize`, fonts). Several components are laid out separately and packed in rows. Edge direction is ignored, and loops and repeated edges don't affect the layout (they are still drawn). Clusters, pinned positions (`pos`, `pin`) and edge lengths (`len`) are not used.
+Node sizes come from Graphviz (`label`, `shape`, `width`, `height`, `fixedsize`, fonts). Several components are laid out separately and packed in rows. Edge direction is passed to the core tail to head, but only its directed settings (`flow_tilt`, `flow_gap` in `gd_settings`) use it; loops and repeated edges don't affect the layout (they are still drawn). Clusters, pinned positions (`pos`, `pin`) and edge lengths (`len`) are not used.
 
 ## Building and installing
 

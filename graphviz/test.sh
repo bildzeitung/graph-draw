@@ -52,6 +52,15 @@ report "gd_gap spreads the drawing" $?
 plain "$G" -Ggd_settings='{"restarts": 1}' | grep -q "^graph"; report "gd_settings are passed on" $?
 plain "$G" -Ggd_settings='{"no_such": 1}' | grep -q "graphdraw: invalid settings"; report "unknown settings are refused" $?
 drawn 5 "$G" -Gsplines=true; report "splines=true" $?
+# Edges are routed by default, with room for the router; a given esep is kept.
+GRID='graph { node [shape=box]; a [label="a long label"]; c [label="another long label"]; a -- b -- c -- d -- a; a -- c; b -- e -- f -- c; e -- d }'
+! echo "$GRID" | "$DOT" -Kgraphdraw -Tsvg 2>&1 >/dev/null | grep -q "falling back"; report "edges are routed by default" $?
+echo "$GRID" | "$DOT" -Kgraphdraw -Gesep=+200 -Tsvg 2>&1 >/dev/null | grep -q "falling back"; report "esep is kept" $?
+# Above the size limit, straight lines unless splines is set: a path of 400 nodes, with esep
+# so large the router would fall back (and say so) if it ran.
+BIG="graph { $(i=0; while [ $i -lt 400 ]; do printf 'n%d -- n%d; ' $i $((i + 1)); i=$((i + 1)); done) }"
+! echo "$BIG" | "$DOT" -Kgraphdraw -Gesep=+200 -Tsvg 2>&1 >/dev/null | grep -q "falling back"; report "large graphs keep straight lines" $?
+echo "$BIG" | "$DOT" -Kgraphdraw -Gesep=+200 -Gsplines=true -Tsvg 2>&1 >/dev/null | grep -q "falling back"; report "splines=true routes them anyway" $?
 drawn 3 'digraph { a -> b -> c -> a; a -> a; a -> b; b -> a }'; report "a digraph, loops, repeated edges" $?
 drawn 5 'graph { a -- b; c -- d; e }'; report "several components" $?
 echo 'graph { a }' | "$DOT" -Kgraphdraw -Tsvg >/dev/null && echo 'graph { }' | "$DOT" -Kgraphdraw -Tsvg >/dev/null

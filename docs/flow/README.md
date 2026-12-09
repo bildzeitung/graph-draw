@@ -99,38 +99,40 @@ The Rust core now takes directed input (Dec 7, 2026). These are prototype settin
 ### Through Mermaid and Graphviz
 
 The full study runs both settings through the hosts' own pipelines (Dec 8, 2026):
-- **Mermaid:** the graph-draw loader, with the settings in `graphDraw.settings` and `flow_angle` from the diagram's direction.
-- **Graphviz:** the engine, `-Kgraphdraw` with `gd_settings`. It now passes each edge tail to head, which doesn't change undirected layouts.
+- **Mermaid:** the graph-draw loader, with the settings in `graphDraw.settings` and `flow_angle` from the diagram's direction. Edges are straight.
+- **Graphviz:** the engine, `-Kgraphdraw` with `gd_settings`. It passes each edge tail to head, which doesn't change undirected layouts. Edges are routed round the boxes by neato's router, which the engine now does by default ([`docs/graphviz/`](../graphviz/README.md)).
 
 That's 589 graphs and 6,773 drawings, with 0 errors. "Directed" is tilt 2, gap 16 and repulsion 1 at 1.25×. "Light" is tilt 1 and gap 4. Medians, with full tables in [`tables.md`](tables.md):
 
 | | Rome DAGs: coherence | crossings | edges through boxes | Rome, random arcs: coherence | backward | trees: coherence |
 |---|---:|---:|---:|---:|---:|---:|
-| Graphviz engine, directed | **0.81** | 29 | 34 | **0.69** | 4% | **0.87** |
+| Graphviz engine, directed | **0.81** | 45 | **0** | **0.69** | 4% | **0.87** |
+| Graphviz engine, light | 0.70 | 30 | **0** | 0.60 | 8% | 0.83 |
 | Mermaid loader, directed | 0.77 | 27 | 57 | 0.65 | 5% | 0.83 |
-| Graphviz engine, light | 0.70 | 21 | 22 | 0.60 | 8% | 0.83 |
 | Mermaid loader, light | 0.66 | **17** | 38 | 0.56 | 8% | 0.79 |
 | dot | 0.60 | 46 | **0** | 0.67 | **2%** | 0.83 |
 | ELK | 0.61 | 98 | **0** | 0.59 | **2%** | 0.73 |
-| graph-draw, undirected | 0.08 | 11 | 14 | 0.10 | 39% | 0.13 |
+| graph-draw, undirected (Mermaid) | 0.08 | 11 | 14 | 0.10 | 39% | 0.13 |
 
 - **Flow:** in both hosts, the directed setting beats every layered layout on coherence for Rome DAGs, classic DAGs, trees and Mermaid's examples. It leaves no arc pointing back on any DAG, and drift is 1–3°.
   - **With cycles:** it's level with dot on coherence (0.69 against 0.67), but 4% of arcs point back against dot's 2%.
   - **Classic graphs with random arcs:** it trails, at 0.57 against 0.68, with 9% pointing back.
-- **Crossings, with the hosts' own edge routing:**
-  - On Rome DAGs, about 60% of dot's (27–29 against 46) and under a third of ELK's.
-  - The light setting gets to 17–21.
-  - The means tell the same story: 41–42 against dot's 72 and ELK's 143.
-- **The cost is edges through boxes.**
-  - dot and ELK route around boxes, so they have 0. graph-draw draws straight lines, and a long arc down the flow passes over the boxes in the layers between.
-  - The directed setting has a median 34 (Graphviz) or 57 (Mermaid), against 14 undirected.
-  - The light setting has fewer, at 22 and 38.
-  - This is the next problem. Possible fixes are routing around boxes, or drawing long arcs with more room.
+- **Edges through boxes:** none in the Graphviz engine, as for dot and ELK.
+  - **With straight edges** (Mermaid), the directed setting has a median 57 and the light one 38, against 14 undirected. The flow packs layers side by side, so a straight line passes over a neighbour: 92% of the boxes hit sit mid-arc, and even arcs between adjacent layers hit one 41% of the time.
+  - **In the engine before routing,** the medians were 34 and 22.
+- **Crossings:** routing round boxes costs crossings.
+  - **Rome DAGs:** the engine's directed setting draws 45, level with dot's 46, and the light setting 30. Means are 72 and 46, against dot's 72 and ELK's 143.
+  - **With cycles:** 33 and 27, against dot's 26.
+  - **With straight edges** (Mermaid), crossings are fewer (27 and 17), but the edges run through boxes.
+- **Ranking** (balanced diagram score, regret against the best layout per graph):
+  - **Rome graphs:** the engine's light and directed settings rank 1st and 2nd of 12. On DAGs they score 2.34 and 2.49, against 2.56 for undirected graph-draw in Mermaid, 2.95 for dot and 3.62 for ELK. With random arcs they score 2.27 and 2.39, against dot's 2.86.
+  - **With coherence added to the score:** they rank 1st and 2nd again. On DAGs they score 2.08 and 2.15, against dot's 2.57.
+  - **Classic graphs and trees:** they rank 2nd and 3rd behind undirected graph-draw, and 1st and 2nd on trees once coherence counts.
 - **Mermaid's examples:** coherence is 0.78, above ELK's 0.75, with none pointing back. Undirected graph-draw scored 0.41 with 17% pointing back.
-- **Time:** a median 0.23 s per Rome graph in the engine and 0.50 s in Mermaid, against 0.32 s undirected.
+- **Time:** a median 0.28 s per Rome graph in the engine, routing included, and 0.50 s in Mermaid, against 0.32 s undirected.
 
 **Still to do:**
-- Deal with edges through boxes.
+- Route edges round boxes in the core, so Mermaid, Typst and TikZ get what Graphviz's router gives.
 - Add a `directed` preset to carry these settings.
 - Write Rust tests for the settings.
 - Port to the Lua core and the Python reference, if the study bears the settings out.
@@ -138,7 +140,7 @@ That's 589 graphs and 6,773 drawings, with 0 errors. "Directed" is tilt 2, gap 1
 ## Reproducing
 
 ```bash
-uv run python analysis/flow.py run        # 6,773 drawings, about 22 minutes
+uv run python analysis/flow.py run        # 6,773 drawings, about 23 minutes
 uv run python analysis/flow.py analyse > docs/flow/tables.md
 ```
 

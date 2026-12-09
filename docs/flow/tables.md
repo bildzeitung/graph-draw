@@ -10,9 +10,9 @@ bottom; then the diagram scores (crossings, edges through boxes, overlapping box
 
 | layout | coherence | backward | excess | progress | down_share | drift_deg | crossings | edge_node | overlaps |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| graphdraw.directed | 0.81 | 0% | +0% | 0.80 | 100% | 2° | 29 | 34 | 0 |
+| graphdraw.directed | 0.81 | 0% | +0% | 0.80 | 100% | 2° | 45 | 0 | 0 |
 | graph-draw.directed | 0.77 | 0% | +0% | 0.77 | 100% | 2° | 27 | 57 | 0 |
-| graphdraw.directed-light | 0.70 | 1% | +1% | 0.70 | 98% | 2° | 21 | 22 | 0 |
+| graphdraw.directed-light | 0.70 | 1% | +1% | 0.70 | 98% | 2° | 30 | 0 | 0 |
 | graph-draw.directed-light | 0.66 | 1% | +1% | 0.66 | 98% | 2° | 17 | 38 | 0 |
 | elk | 0.61 | 0% | +0% | 0.60 | 100% | 3° | 98 | 0 | 0 |
 | dot | 0.60 | 0% | +0% | 0.60 | 100% | 4° | 46 | 0 | 0 |
@@ -29,10 +29,10 @@ bottom; then the diagram scores (crossings, edges through boxes, overlapping box
 
 | layout | coherence | backward | excess | progress | down_share | drift_deg | crossings | edge_node | overlaps |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| graphdraw.directed | 0.69 | 4% | +2% | 0.69 | 94% | 3° | 17 | 24 | 0 |
+| graphdraw.directed | 0.69 | 4% | +2% | 0.69 | 94% | 3° | 33 | 0 | 0 |
 | dot | 0.67 | 2% | +0% | 0.67 | 98% | 3° | 26 | 0 | 0 |
 | graph-draw.directed | 0.65 | 5% | +3% | 0.65 | 93% | 3° | 15 | 41 | 0 |
-| graphdraw.directed-light | 0.60 | 8% | +5% | 0.60 | 90% | 4° | 15 | 17 | 0 |
+| graphdraw.directed-light | 0.60 | 8% | +5% | 0.60 | 90% | 4° | 27 | 0 | 0 |
 | elk | 0.59 | 2% | +0% | 0.59 | 98% | 3° | 39 | 0 | 0 |
 | layered | 0.57 | 2% | +0% | 0.57 | 98% | 4° | 45 | 0 | 0 |
 | graph-draw.directed-light | 0.56 | 8% | +6% | 0.56 | 89% | 3° | 11 | 29 | 0 |
@@ -48,10 +48,10 @@ bottom; then the diagram scores (crossings, edges through boxes, overlapping box
 
 | layout | coherence | backward | excess | progress | down_share | drift_deg | crossings | edge_node | overlaps |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| graphdraw.directed | 0.80 | 0% | +0% | 0.80 | 100% | 2° | 2 | 4 | 0 |
+| graphdraw.directed | 0.80 | 0% | +0% | 0.80 | 100% | 2° | 3 | 0 | 0 |
 | graph-draw.directed | 0.78 | 0% | +0% | 0.78 | 100% | 2° | 2 | 6 | 0 |
 | dot | 0.73 | 0% | +0% | 0.73 | 100% | 2° | 4 | 0 | 0 |
-| graphdraw.directed-light | 0.71 | 0% | +0% | 0.71 | 100% | 3° | 2 | 2 | 0 |
+| graphdraw.directed-light | 0.71 | 0% | +0% | 0.71 | 100% | 3° | 3 | 0 | 0 |
 | elk | 0.71 | 0% | +0% | 0.70 | 100% | 3° | 6 | 0 | 0 |
 | layered | 0.68 | 0% | +0% | 0.68 | 100% | 1° | 6 | 0 | 0 |
 | graph-draw.directed-light | 0.66 | 0% | +0% | 0.66 | 98% | 3° | 1 | 5 | 0 |
@@ -70,10 +70,10 @@ bottom; then the diagram scores (crossings, edges through boxes, overlapping box
 | dot | 0.68 | 3% | +0% | 0.67 | 97% | 3° | 2 | 0 | 0 |
 | elk | 0.61 | 3% | +0% | 0.61 | 97% | 4° | 2 | 0 | 0 |
 | layered | 0.59 | 3% | +0% | 0.59 | 97% | 7° | 3 | 0 | 0 |
-| graphdraw.directed | 0.57 | 9% | -0% | 0.57 | 85% | 3° | 0 | 2 | 0 |
+| graphdraw.directed | 0.57 | 9% | -0% | 0.57 | 85% | 3° | 0 | 0 | 0 |
 | graph-draw.directed | 0.56 | 10% | +0% | 0.55 | 83% | 6° | 0 | 5 | 0 |
 | dagre | 0.52 | 3% | -0% | 0.51 | 97% | 9° | 4 | 0 | 0 |
-| graphdraw.directed-light | 0.51 | 12% | +0% | 0.51 | 83% | 3° | 0 | 1 | 0 |
+| graphdraw.directed-light | 0.51 | 12% | +0% | 0.51 | 83% | 3° | 1 | 0 | 0 |
 | graph-draw.directed-light | 0.50 | 12% | +0% | 0.50 | 85% | 6° | 0 | 4 | 0 |
 | sfdp-prism | 0.24 | 28% | +21% | 0.08 | 58% | 64° | 0 | 0 | 0 |
 | elk.stress | 0.24 | 29% | +22% | -0.03 | 51% | 100° | 0 | 6 | 6 |

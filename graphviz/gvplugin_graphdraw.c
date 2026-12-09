@@ -11,8 +11,13 @@
  *   gd_gap       space wanted between the boxes of adjacent nodes, inches (default 0.5)
  *   gd_settings  any other graph-draw settings, a JSON object: gd_settings="{\"restarts\": 4}"
  *   start        the seed (an integer; default 0): the same seed gives the same layout
- *   splines      edges are routed as neato routes them (line by default, or true, polyline,
- *                ortho, curved), by neato's own router
+ *   splines      edges are routed as neato routes them, by neato's own router: true, round the
+ *                boxes, or line, polyline, ortho, curved. Unset: true for graphs of at most
+ *                ROUTE_LIMIT nodes and edges together, line above that, since neato's router
+ *                takes about 2 s at that size and minutes at a thousand nodes
+ *   esep         the room the router keeps round each box, as in neato (default +1 point:
+ *                neato's own +3.2 would make it give up and draw straight lines, since the
+ *                layout puts boxes closer than that)
  *
  * Loops and repeated edges don't affect the layout. Each pair is passed tail to head (its first
  * edge's), which only the core's directed settings in gd_settings use. Clusters,
@@ -52,6 +57,9 @@ extern unsigned short Ndim;
 extern int State;
 #define GVSPLINES 1
 #define EDGETYPE_LINE (1 << 1)
+#define EDGETYPE_SPLINE (5 << 1)
+#define DEFAULT_ESEP "+1"
+#define ROUTE_LIMIT 600 /* nodes + edges */
 
 #define DEFAULT_GAP 0.5 /* inches */
 
@@ -242,7 +250,10 @@ static bool place(graph_t *g) {
 }
 
 static void graphdraw_layout(graph_t *g) {
-  setEdgeType(g, EDGETYPE_LINE);
+  setEdgeType(g, agnnodes(g) + agnedges(g) <= ROUTE_LIMIT ? EDGETYPE_SPLINE : EDGETYPE_LINE);
+  const char *esep = agget(g, "esep");
+  if (!esep || !*esep)
+    agsafeset(g, "esep", DEFAULT_ESEP, "");
   Ndim = GD_ndim(agroot(g)) = 2;
   GD_odim(agroot(g)) = 2;
   for (node_t *n = agfstnode(g); n; n = agnxtnode(g, n)) {
